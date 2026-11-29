@@ -1247,7 +1247,7 @@ body.rc-on{padding-top:84px;}   /* 원격 출석 코드가 떠 있으면 화면�
     <h2>👑 관리자 모드 <small style="font-size:1rem;color:var(--ink-soft);">학생을 골라 출석 · 비밀번호를 바꿔요</small></h2>
     <div class="gm-body">
       <div class="gm-list"><button type="button" class="mini-btn" style="background:var(--y);margin-bottom:6px;" id="gmPinAllBtn">🔑 비밀번호 한꺼번에 만들기</button>
-        <div class="form-hint" id="gmAskHint" style="margin:0 0 8px;">냥코인 · EXP · 미션 · 상점 · 기능 스위치 · 소통은 <b>아지트 → 관리</b>에서 해요 <b id="gmAskCount"></b><b id="gmFreeOn"style="display:none;"></b></div><div id="gmList" style="display:flex;flex-direction:column;gap:6px;"></div></div>
+        <div class="form-hint" id="gmAskHint" style="margin:0 0 8px;">냥코인 · EXP · 미션 · 상점 · 기능 스위치 · 소통은 <b>커뮤니티 → 관리</b>에서 해요 <b id="gmAskCount"></b><b id="gmFreeOn"style="display:none;"></b></div><div id="gmList" style="display:flex;flex-direction:column;gap:6px;"></div></div>
       <div class="gm-main" id="gmMain"></div>
     </div>
     <div class="modal-btns"><div class="form-hint">조정 EXP는 시즌 레벨과 누적 통계에 들어가고, 오늘의 청소 당번 계산에는 들어가지 않아요.</div><button type="button" class="btn btn-gray" data-close="gmOverlay">닫기</button></div>
@@ -1458,7 +1458,7 @@ body.rc-on{padding-top:84px;}   /* 원격 출석 코드가 떠 있으면 화면�
       <div class="row"><span>🚪 <b>출석부 입장 코드</b> · 출석부를 처음 열 때 물어봐요 (우리 반만 알려 주세요 · 비워 두면 안 물어봐요)</span><input type="text" id="accessCodeInput" maxlength="12" style="width:130px;" autocomplete="off"> <button type="button" class="btn" id="gateTestBtn" style="font-size:.85rem;padding:4px 10px;background:#fff;">🚪 입장 화면 시험해 보기</button> <button type="button" class="btn" id="gateResetBtn" style="font-size:.85rem;padding:4px 10px;background:#FFD6E0;">🔒 모두 다시 입력하게 하기</button></div>
       <div class="row"><span>🔄 <b>모든 기기 새로고침</b> · 코드를 바꾼 뒤 눌러요. 모든 화면에 알림이 뜨고 <b>1분 뒤</b> 새로고침돼요</span><span><button type="button" class="btn" id="reloadAllBtn" style="font-size:.85rem;padding:4px 10px;background:#FFF2BF;">🔄 모든 기기 새로고침</button> <button type="button" class="btn" id="reloadCancelBtn" style="font-size:.85rem;padding:4px 10px;background:#fff;display:none;">✋ 취소</button></span></div>
       <div class="row"><span>⏳ 한 번 들어오면 다시 안 묻는 시간</span><span><input type="number" id="accessHoursInput" min="1" max="12" style="width:70px;"> 시간</span></div>
-      <div class="row" style="margin-top:12px;"><span>💤 <b>접속 금지 시간</b> · 학생용 출석부·알림·아지트·대화·안내가 잠겨요<br><small style="color:var(--ink-soft);">관리자 출석부는 안 잠겨요 · 잠긴 화면의 <b>👑 선생님</b>에 마스터 비번을 넣으면 그 기기는 30일 동안 통과</small></span></div>
+      <div class="row" style="margin-top:12px;"><span>💤 <b>접속 금지 시간</b> · 학생용 출석부·알림·커뮤니티·미션·실험실·대화·안내가 잠겨요<br><small style="color:var(--ink-soft);">관리자 출석부는 안 잠겨요 · 잠긴 화면의 <b>👑 선생님</b>에 마스터 비번을 넣으면 그 기기는 30일 동안 통과</small></span></div>
       <div class="row"><label><input type="checkbox" id="sleepOnInput"> 사용</label><span><input type="time" id="sleepStartInput"> 부터 <input type="time" id="sleepEndInput"> 까지</span></div>
     </div>
 
@@ -1620,7 +1620,7 @@ body.rc-on{padding-top:84px;}   /* 원격 출석 코드가 떠 있으면 화면�
       <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin-top:6px;">
         <button type="button" class="mini-btn" style="background:#FF9DAE;" id="gmResetBtn">🧨 출석·EXP 초기화 (명단·설정은 그대로)</button>
         <button type="button" class="mini-btn" style="background:#FFC9D3;" id="resetBtn">🧹 새 학년 초기화 (전부 지우기)</button></div>
-      <div class="form-hint">초기화 전에 꼭 백업부터! 학생 앱의 대화·상담 초기화와 긴급 잠금은 <b>아지트 → 관리 → 안전</b>에 있어요.</div>
+      <div class="form-hint">초기화 전에 꼭 백업부터! 학생 앱의 대화·상담 초기화와 긴급 잠금은 <b>커뮤니티 → 관리 → 안전</b>에 있어요.</div>
     </div>
     <div class="modal-btns">
       <button type="button" class="btn btn-gray" data-close="adminOverlay">취소</button>
@@ -2763,7 +2763,7 @@ async function trSend(){
   $('trErr').textContent = '보내는 중…';
   try { const r = await fetch(VIEW.api, { method:'POST', redirect:'follow', body: JSON.stringify({ action:'student', name, pin, op:'menuTr', text }) }), j = await r.json();
     if (!j.ok){ $('trErr').textContent = j.error === 'wrong' ? '❌ 비밀번호가 달라요' : j.error === 'sleep' ? '💤 지금은 쉬는 시간이에요' : '보내지 못했어요'; return; }
-    if (j.error){ $('trErr').textContent = { short:'조금 더 적어 주세요', done:'오늘 번역은 이미 승인됐어요 🎉', nopick:'먼저 아지트에서 🎯 번역 미션을 골라요', closed:'오늘 번역은 다른 친구가 먼저 승인받았어요 🎉 내일 또 도전!', nomenu:'급식 관리자가 오늘 메뉴를 올린 뒤에 번역할 수 있어요 🍱' }[j.error] || '보내지 못했어요'; return; }
+    if (j.error){ $('trErr').textContent = { short:'조금 더 적어 주세요', done:'오늘 번역은 이미 승인됐어요 🎉', nopick:'먼저 🎯 미션에서 번역 미션을 골라요', closed:'오늘 번역은 다른 친구가 먼저 승인받았어요 🎉 내일 또 도전!', nomenu:'급식 관리자가 오늘 메뉴를 올린 뒤에 번역할 수 있어요 🍱' }[j.error] || '보내지 못했어요'; return; }
     mhTr = false; renderMH(); showToast('번역을 보냈어요! 급식 관리자가 확인해요');
   } catch(e){ $('trErr').textContent = '연결이 안 돼요'; }
 }
@@ -4022,7 +4022,7 @@ function renderGm(){
         ${serverPinSet.includes(name) ? '<button type="button" class="mini-btn" style="background:#FFC9D3;" id="gmPinDelBtn">지우기</button>' : ''}</div>
       <div class="form-hint">학생 페이지(student.html)에서 이 비밀번호로 로그인해 자기 고양이를 꾸밀 수 있어요.</div>
     </div>
-    <div class="section"><div class="form-hint">EXP · 레벨 · 냥코인은 <b>아지트 → 관리 → RPG</b>, 꾸미기는 마을 → 친구 카드 → 마법에서 바꿔요.</div>    </div>`;
+    <div class="section"><div class="form-hint">EXP · 레벨 · 냥코인은 <b>커뮤니티 → 관리 → RPG</b>, 꾸미기는 마을 → 친구 카드 → 마법에서 바꿔요.</div>    </div>`;
   drawColors($('gmCanvas'), lookColors(name, li.lv));
 }
 function onGmClick(e){
@@ -5133,7 +5133,7 @@ function showAcks(text){
 function updateGmDot(){
   $('gmDot').style.display = (serverAsksOpen + serverReqOpen) > 0 ? 'block' : 'none';
   $('openGmBtn').classList.toggle('urgent', serverUrgent > 0);
-  $('openGmBtn').title = serverUrgent > 0 ? `⭐ 중요 상담 ${serverUrgent}건! 아지트 → 👑 관리 → 상담·질문` : '관리자 모드';
+  $('openGmBtn').title = serverUrgent > 0 ? `⭐ 중요 상담 ${serverUrgent}건! 커뮤니티 → 👑 관리 → 상담·질문` : '관리자 모드';
   const rc = $('gmReqCount'); if (rc) rc.textContent = serverReqOpen > 0 ? `(${serverReqOpen})` : '';
   const c = $('gmAskCount'); if (c) c.textContent = serverAsksOpen > 0 ? `(${serverAsksOpen})` : '';
   const ab = $('gmAskBtn'); if (ab) ab.classList.toggle('urgent', serverUrgent > 0);
@@ -7073,7 +7073,7 @@ function openVillage(opts){
   }
   /* ---------- 고양이 그리기 ---------- */
   function poseOf(c){ return c.sit ? (V_OBJS.find(o => o.id === c.sit.s) || {}).act || (c.sc === 'hall' ? 'sit' : '') : ''; }
-  function openShopB(b){ if (MARKET[b.shop] || b.shop === 'bank') return openMarketPanel(b.shop); if (opts.onShop) opts.onShop(b.shop, b.name); else say(`${b.name} · 학생 앱(아지트 → 커뮤니티 → 마을)에서 살 수 있어요 🐾`, 3500); }
+  function openShopB(b){ if (MARKET[b.shop] || b.shop === 'bank') return openMarketPanel(b.shop); if (opts.onShop) opts.onShop(b.shop, b.name); else say(`${b.name} · 학생 앱(커뮤니티 → 마을)에서 살 수 있어요 🐾`, 3500); }
   // 🐱 고양이 크기: 지도 1.7배, 건물 안 2배, 집 안은 방 크기에 맞춰
   const catK = sc => { sc = sc || 'out'; if (isMap(sc)) return 1.7; if (sc.startsWith('house:')) return Math.max(1.5, Math.min(2.2, roomGeom().tile / 52)); return 2; };
   function drawCat(c, t, now){

@@ -410,8 +410,9 @@ html.only-notice .tabs,html.only-notice .me-bar,html.only-notice #checkinBox,htm
 html.only-notice body.guest #p-notice > .nb-grid{display:block !important;}
 html.only-ask .tabs,html.only-ask #penBar{display:none !important;} html.only-ask .panel:not(#p-ask){display:none !important;} html.only-ask #p-ask{display:block !important;}
 html.agit .tab[data-tab="notice"]{display:none !important;}
-html.agit:not(.only-comm) .tab[data-tab="village"],html.agit:not(.only-comm) .tab[data-tab="ask"]{display:none !important;}   /* 🎪 마을 · 광장은 커뮤니티 칸으로 */
-html.only-comm .tab:not([data-tab="village"]):not([data-tab="ask"]){display:none !important;} html.only-comm .tabs{grid-template-columns:1fr 1fr !important;}
+html.agit:not(.only-comm) .tab[data-tab="village"],html.agit:not(.only-comm) .tab[data-tab="ask"],html.agit:not(.only-comm) .tab[data-tab="me"],html.agit:not(.only-comm) .tab[data-tab="admin"]{display:none !important;}   /* 🎪 내 고양이 · 마을 · 광장 · 관리는 커뮤니티 칸으로 */
+html.only-comm .tab:not([data-tab="me"]):not([data-tab="village"]):not([data-tab="ask"]):not([data-tab="admin"]){display:none !important;}
+html.agit:not(.only-comm):not(.only-mis) .tabs{display:none !important;} html.agit:not(.only-comm):not(.only-mis) .panel:not(#p-pad){display:none !important;} html.agit:not(.only-comm):not(.only-mis) #p-pad{display:block !important;}   /* 🧪 실험실 = 내 수첩 */
 html.agit:not(.only-mis) .tab[data-tab="coin"]{display:none !important;}   /* 🎯 미션은 앱 위쪽 미션 칸으로 */
 html.only-mis .tabs{display:none !important;} html.only-mis .panel:not(#p-coin){display:none !important;} html.only-mis #p-coin{display:block !important;}
 html.only-notice .panel:not(#p-notice){display:none !important;} html.only-notice #p-notice{display:block !important;}
@@ -2337,7 +2338,7 @@ function openVillage(opts){
   }
   /* ---------- 고양이 그리기 ---------- */
   function poseOf(c){ return c.sit ? (V_OBJS.find(o => o.id === c.sit.s) || {}).act || (c.sc === 'hall' ? 'sit' : '') : ''; }
-  function openShopB(b){ if (MARKET[b.shop] || b.shop === 'bank') return openMarketPanel(b.shop); if (opts.onShop) opts.onShop(b.shop, b.name); else say(`${b.name} · 학생 앱(아지트 → 커뮤니티 → 마을)에서 살 수 있어요 🐾`, 3500); }
+  function openShopB(b){ if (MARKET[b.shop] || b.shop === 'bank') return openMarketPanel(b.shop); if (opts.onShop) opts.onShop(b.shop, b.name); else say(`${b.name} · 학생 앱(커뮤니티 → 마을)에서 살 수 있어요 🐾`, 3500); }
   // 🐱 고양이 크기: 지도 1.7배, 건물 안 2배, 집 안은 방 크기에 맞춰
   const catK = sc => { sc = sc || 'out'; if (isMap(sc)) return 1.7; if (sc.startsWith('house:')) return Math.max(1.5, Math.min(2.2, roomGeom().tile / 52)); return 2; };
   function drawCat(c, t, now){
@@ -4393,14 +4394,14 @@ function hanaTalk(){
   b.textContent = line; b.classList.add('show'); clearTimeout(hanaTalk.tm); hanaTalk.tm = setTimeout(() => b.classList.remove('show'), 3200);
   const m = $('mascot'); m.classList.remove('hop'); void m.offsetWidth; m.classList.add('hop');
 }
-const COMM_TABS = ['village', 'ask'];
+const COMM_TABS = ['me', 'village', 'ask', 'admin'];
 function crossTab(t){   // 📱 앱 안: 🏠 아지트 ↔ 🎪 커뮤니티 칸 넘나들기
-  const H = document.documentElement.classList; if (!IN_APP || !H.contains('agit') || !['me', 'coin', 'pad', 'village', 'ask'].includes(t)) return false;
-  const want = COMM_TABS.includes(t) ? 'comm' : t === 'coin' ? 'mis' : 'me', here = H.contains('only-comm') ? 'comm' : H.contains('only-mis') ? 'mis' : 'me';
+  const H = document.documentElement.classList; if (!IN_APP || !H.contains('agit') || !['me', 'coin', 'pad', 'village', 'ask', 'admin'].includes(t)) return false;
+  const want = COMM_TABS.includes(t) ? 'comm' : t === 'coin' ? 'mis' : 'lab', here = H.contains('only-comm') ? 'comm' : H.contains('only-mis') ? 'mis' : 'lab';
   if (want === here) return false;
   try { window.parent.postMessage({ nyang:'act', act:'tab', name: t }, location.origin); } catch(e){} return true;
 }
-const homeTab = () => document.documentElement.classList.contains('only-mis') ? 'coin' : document.documentElement.classList.contains('only-comm') ? 'village' : document.documentElement.classList.contains('only-ask') ? 'ask' : 'me';
+const homeTab = () => document.documentElement.classList.contains('only-mis') ? 'coin' : document.documentElement.classList.contains('only-comm') ? 'me' : document.documentElement.classList.contains('agit') ? 'pad' : document.documentElement.classList.contains('only-ask') ? 'ask' : 'me';
 function showTab(t){
   if (crossTab(t)) return;
   if (t === 'coin' && me) coinCall('coins');
@@ -4613,7 +4614,6 @@ async function catAct(act, btn){
   }
   if (act === 'ask'){ close(); showTab('ask'); return; }
   if (act === 'closet'){ close(); if (!crossTab('me')) showTab('me'); return; }
-  if (IN_APP && act === 'mailbox' && document.documentElement.classList.contains('only-comm')){ close(); try { window.parent.postMessage({ nyang:'act', act, name: nm }, location.origin); } catch(e){} return; }
   if (act === 'mailbox'){ close(); openMail(); return; }
   if (act === 'diary'){ close(); openDiary(nm); return; }
   if (act === 'card'){ catCard(nm); return; }   // 🪪 마을에 안 가고 이 자리에서 카드
@@ -5562,7 +5562,7 @@ function bootDone(ok){
   bootDone(st.pub ? true : false);
   localStorage.removeItem(TKEY); sessionStorage.removeItem(TKEY); tKey = '';
   if (!(me && /(쌤|샘|선생님|교감|교장)$/.test(me.name))) tOff(true);
-  if (document.documentElement.classList.contains('agit')) showTab(homeTab());   // 🧸 아지트는 내 고양이부터 · 🎪 커뮤니티는 마을부터
+  if (document.documentElement.classList.contains('agit')) showTab(homeTab());   // 🎪 커뮤니티는 내 고양이부터 · 🧪 실험실은 내 수첩
   if (C_ONLY){ showTab('chat'); chatTell(); }
   showSub('ask', 'free'); if (!subNow.notice) showSub('notice', 'all');
   if (document.documentElement.classList.contains('only-ask')) showTab('ask');
