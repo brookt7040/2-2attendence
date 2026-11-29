@@ -467,6 +467,10 @@ body{word-break:keep-all;overflow-wrap:break-word;}
 .pl-mode{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;} .pl-mode button{flex:0 0 auto;border-radius:999px;border-width:1.5px;padding:2px 11px;font-size:.86rem;} .pl-mode button.on{background:#E4F7EA;}
 #plText{width:100%;box-sizing:border-box;font-family:inherit;font-size:1.05rem;border:2px solid var(--ink);border-radius:12px;padding:8px 10px;}
 .pl-tag{background:#FFF3C4;border:1.5px solid #E8C35A;border-radius:999px;padding:0 8px;font-size:.82rem;color:var(--ink);}
+.pl-st{border-radius:999px;padding:0 9px;font-size:.82rem;border:1.5px solid;white-space:nowrap;}
+.pl-st.s-{background:#FFF8E0;border-color:#E8C35A;color:#7A5A00;}.pl-st.s-review{background:#E6F1FB;border-color:#85B7EB;color:#0C447C;}
+.pl-st.s-done{background:#EAF3DE;border-color:#97C459;color:#27500A;}.pl-st.s-hold{background:#FAEEDA;border-color:#EF9F27;color:#633806;}.pl-st.s-no{background:#F1EFE8;border-color:#B4B2A9;color:#444441;}
+.pl-stset{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}.pl-stset button{font:inherit;font-size:.8rem;border-radius:999px;border:1.5px solid #D8CBA8;background:#fff;padding:1px 8px;cursor:pointer;}.pl-stset button.on{background:var(--ink);color:#fff;border-color:var(--ink);}
 .pl-reply{margin-top:6px;background:#F1ECFF;border-left:0;border:2px solid #B9A6E8;border-radius:12px;padding:6px 10px;line-height:1.6;}
 
 .pc-in{display:block;width:100%;box-sizing:border-box;font-family:inherit;font-size:1.1rem;border:3px solid var(--ink);border-radius:12px;padding:8px 10px;margin:6px 0;}
@@ -2625,7 +2629,7 @@ function openVillage(opts){
     }
     if (j.warn) setTimeout(() => say('👋 친구가 기다리고 있어요! 30초 뒤에 자리를 양보해요', 4000), 2800);
     if (j.tired){ setTimeout(() => { const c2 = me(); if (c2 && c2.sit && c2.sit.s === o0){ c2.sit = null; showActs(null); c2.ty = Math.min((MAP_WALK[scene] || WALK).y1, c2.y + 50); sendMove(Object.assign({}, c2, { y: c2.ty })); } gatherStop(); say(`😪 ${(j.run || {}).max || 20}번 연속 했더니 지쳤어요! ${j.tired}분 쉬거나 다른 지도 채집터로 가요`, 4500); }, 2800); }
-    const it = j.item || {}, msg = `${j.lucky ? '🍀 ' : ''}${it.ic} ${it.name}${j.coins ? '' : '을(를)'} ${spot.verb}! ${RAR_NM[it.rar] || ''} +${j.exp} EXP${j.coins ? ` +${j.coins}🐾` : ''}`;
+    const it = j.item || {}, msg = `${j.lucky ? '🍀 ' : ''}${it.ic} ${it.name}${j.coins ? '' : '을(를)'} ${spot.verb}! ${RAR_NM[it.rar] || ''} +${j.exp} EXP${j.coins ? ` +${j.coins}🐾` : ''}${j.vcap ? ' · 💰 오늘 마을 코인은 다 벌었어요' : ''}${j.expCap ? ' · ✨ 오늘 채집 EXP는 다 받았어요' : ''}`;
     c.bubble = { text: `${it.ic} ${it.name}${it.rar ? ' ' + RAR_NM[it.rar] : ''}`, until: Date.now() + 4000 };
     if (j.exp) floatGain(`+${j.exp} EXP`); if (j.coins) setTimeout(() => floatGain(`+${j.coins}🐾`, '#FFFFFF'), 300);
     say(msg, it.rar >= 2 ? 4500 : 2600); emote(it.rar >= 2 ? '🎉' : it.ic, true);
@@ -2713,8 +2717,8 @@ function openVillage(opts){
       if (!j || !j.ok){ say('연결이 안 돼요'); return; }
       bagInfo = Object.assign(bagInfo || {}, j);
       if (j.error === 'confiscated' || j.error === 'banned'){ say(j.error === 'confiscated' ? '🚨 수업 시간이라 가방이 압수됐어요. 오늘은 채집 · 팔기를 할 수 없어요' : '🚨 오늘은 압수돼서 팔 수 없어요', 6000); closePanel(); if (opts.refresh) opts.refresh(); return; }
-      if (j.error) say({ noitem:'가방에 없어요', poor:'코인이 모자라요', limit:'오늘은 더 팔 수 없어요', blocked:'지금은 팔 수 없어요', placed:'집에 놓은 가구는 못 팔아요', sellcap:`💰 오늘 판매로 벌 수 있는 ${j.sellCap || 100}코인을 다 벌었어요! 내일 또 팔아요 (가방은 그대로예요)`, bad:'서버 코드를 새로 배포해야 해요', closed:'지금은 마을 쉬는 시간이에요' }[j.error] || '하지 못했어요', 2800);
-      else if (j.sold){ if (j.sold.coins) floatGain(`+${j.sold.coins}🐾`, '#FFFFFF'); const ea = j.sold.eaten || 0; if (ea && !j.sold.coins){ say(`🐱 하나가 ${j.sold.name} ${ea}개를 냠냠 맛있게 먹었어요! (오늘 6번째부터는 하나 간식)`, 3500); emote('😋', true); } else { say(`💰 ${j.sold.name} ×${j.sold.n - ea} → +${j.sold.coins}🐾${ea ? ` · 🐱 ${ea}개는 하나가 냠냠` : ''}${j.sold.capped ? ` · 오늘 판매 한도(${j.sold.cap}코인) 다 찼어요!` : j.sold.left >= 0 && j.sold.left <= 30 ? ` · 오늘 ${j.sold.left}코인 더 벌 수 있어요` : ''}`, 3600); emote('💰', true); } }
+      if (j.error) say({ noitem:'가방에 없어요', poor:'코인이 모자라요', limit:'오늘은 더 팔 수 없어요', blocked:'지금은 팔 수 없어요', placed:'집에 놓은 가구는 못 팔아요', sellcap:`💰 오늘 마을에서 벌 수 있는 ${j.sellCap || 60}코인을 다 벌었어요! 내일 또 팔아요 (가방은 그대로예요)`, bad:'서버 코드를 새로 배포해야 해요', closed:'지금은 마을 쉬는 시간이에요' }[j.error] || '하지 못했어요', 2800);
+      else if (j.sold){ if (j.sold.coins) floatGain(`+${j.sold.coins}🐾`, '#FFFFFF'); const ea = j.sold.eaten || 0; if (ea && !j.sold.coins){ say(`🐱 하나가 ${j.sold.name} ${ea}개를 냠냠 맛있게 먹었어요! (오늘 6번째부터는 하나 간식)`, 3500); emote('😋', true); } else { say(`💰 ${j.sold.name} ×${j.sold.n - ea} → +${j.sold.coins}🐾${ea ? ` · 🐱 ${ea}개는 하나가 냠냠` : ''}${j.sold.capped ? ` · 오늘 마을 코인(${j.sold.cap}) 다 찼어요!` : j.sold.left >= 0 && j.sold.left <= 30 ? ` · 오늘 마을에서 ${j.sold.left}코인 더 벌 수 있어요` : ''}`, 3600); emote('💰', true); } }
       else if (bk) say(bk.dataset.bank === 'dep' ? '🏦 맡겼어요!' : '🏦 찾았어요!', 2000);
       if (opts.refresh) opts.refresh();
       renderMarket(shop);
@@ -2734,7 +2738,7 @@ function openVillage(opts){
     if (opts.viewOnly || !opts.call){ say(f.kind === 'chest' ? '🎁 보물상자가 있어요! 학생 앱에서 열 수 있어요' : '✨ 반짝이는 동전이 떨어져 있어요!'); return true; }
     const j = await opts.call('find', { id: f.id }).catch(() => null);
     state.finds = (state.finds || []).filter(q => q.id !== f.id);
-    if (j && j.ok && j.found){ floatGain(`+${j.found.coins}🐾`, '#FFFFFF'); say(f.kind === 'chest' ? `🎁 숲속 보물상자를 열었어요! +${j.found.coins}🐾` : `✨ 길에서 동전을 주웠어요! +${j.found.coins}🐾`, 3500); emote(f.kind === 'chest' ? '🎉' : '🪙', true); if (opts.refresh) opts.refresh(); }
+    if (j && j.ok && j.found){ if (j.found.coins) floatGain(`+${j.found.coins}🐾`, "#FFFFFF"); say(j.found.vcap ? '💰 오늘 마을 코인은 다 벌어서 빈손이에요… 내일 또!' : f.kind === 'chest' ? `🎁 숲속 보물상자를 열었어요! +${j.found.coins}🐾` : `✨ 길에서 동전을 주웠어요! +${j.found.coins}🐾`, 3500); emote(f.kind === 'chest' ? '🎉' : '🪙', true); if (opts.refresh) opts.refresh(); }
     else if (j && (j.error === 'confiscated' || j.error === 'banned')){ say(j.error === 'confiscated' ? '🚨 수업 시간이라 압수됐어요. 오늘은 채집 · 줍기를 할 수 없어요' : '🚨 오늘은 압수돼서 주울 수 없어요', 6000); if (opts.refresh) opts.refresh(); }
     else say(j && j.error === 'gone' ? '앗, 누가 먼저 주워 갔어요!' : j && j.error === 'limit' ? '오늘은 더 못 주워요' : '줍지 못했어요', 2500);
     return true;
@@ -2747,7 +2751,7 @@ function openVillage(opts){
     if (j.error === 'confiscated' || j.error === 'banned') return say('🚨 수업 시간이라 압수됐어요. 오늘은 채집 · 소원 빌기를 할 수 없어요', 6000);
     if (j.error) return say('지금은 소원을 빌 수 없어요');
     if (j.wish) floatGain(`+${j.wish}🐾`, '#FFFFFF');
-    say(j.wish ? `🌟 소원이 이루어졌어요! +${j.wish}🐾` : '🌟 소원을 빌었어요… 이번엔 별이 조용하네요', 3500); emote('🌟', true); if (j.wish && opts.refresh) opts.refresh();
+    say(j.wish ? `🌟 소원이 이루어졌어요! +${j.wish}🐾` : j.vcap ? '🌟 소원을 빌었어요… (오늘 마을 코인은 다 벌었어요)' : '🌟 소원을 빌었어요… 이번엔 별이 조용하네요', 3500); emote('🌟', true); if (j.wish && opts.refresh) opts.refresh();
   }
   /* 🗺️ 미니맵 (오른쪽 아래): 동글 섬 지도 — 지역마다 색이 달라요 · 내 위치(빨간 점) · 우리 집(🏠) · 누르면 그 지도로 */
   const mini = $q('.vg-mini'), mctx = mini.getContext('2d');
@@ -3784,7 +3788,8 @@ function renderIdeas(){
 /* 💬 우리 반 광장: 💬 자유 게시판(모두) · 💡 의견함(출석부·고양이·상점·마을·질문·기타 · 이름/익명/🔒 선생님만) */
 const PL_CATS = [['mission', '🎯 미션 추천'], ['board', '📋 출석부'], ['cat', '🐱 고양이'], ['shop', '🛒 상점'], ['village', '🏘️ 마을'], ['q', '❓ 질문'], ['etc', '💭 기타']];
 const PL_EX = { mission:'예) 쉬는 시간에 칠판 지우기 미션 어때요? (코인은 얼마쯤)', free:'오늘 있었던 일, 하고 싶은 말을 자유롭게 써요 ✏️', board:'예) 출석할 때 효과음 더 넣어 주세요', cat:'예) 고양이 모자 더 많았으면 좋겠어요', shop:'예) 확성기 1분짜리도 있으면 좋겠어요', village:'예) 마을에 수영장이 있으면 좋겠어요 🏊', q:'예) 미션은 몇 시에 바뀌어요?', etc:'무엇이든 적어요' };
-let plCat = 'mission', plFilter = 'all', plMode = 'name', plDraft = '';
+let plCat = 'mission', plFilter = 'all', plMode = 'name', plDraft = '', plStat = 'all';
+const PL_ST = [['', '🆕 새 의견'], ['review', '🔍 검토중'], ['done', '✅ 반영'], ['hold', '⏸️ 보류'], ['no', '🙅 안 함']];
 function plSub(){ return subNow.ask === 'op' ? 'op' : 'free'; }
 function renderPlaza(compose){
   const box = $('plList'); if (!box || !me) return;
@@ -3801,15 +3806,20 @@ function renderPlaza(compose){
       <div style="display:flex;align-items:center;gap:8px;margin-top:6px;"><span id="plErr" style="color:#D6456E;flex:1;"></span><button type="button" class="btn btn-y" id="plSend">✏️ 올리기</button></div>`;
   }
   let list = ideas.filter(x => sub === 'free' ? x.cat === 'free' : x.cat !== 'free' && (plFilter === 'all' || x.cat === plFilter));
+  const stCnt = {}; list.forEach(x => { stCnt[x.st || ''] = (stCnt[x.st || ''] || 0) + 1; });
+  const allN = list.length;
+  if (sub === 'op' && plStat !== 'all') list = list.filter(x => (x.st || '') === plStat);
   if (ideaSort === 'like') list = list.slice().sort((a, b) => b.n - a.n || b.id - a.id);
   $('plBar').innerHTML = `<div class="pl-bar">${sub === 'op' ? `<div class="pl-cats sm">${[['all', '🗂️ 전체']].concat(PL_CATS).map(([k, n]) => `<button type="button" data-plf="${k}" class="${plFilter === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
+    ${sub === 'op' ? `<div class="pl-cats sm" style="margin-top:6px;">${[['all', `🗂️ 전체 ${allN}`]].concat(PL_ST.map(([k, n]) => [k, `${n} ${stCnt[k] || 0}`])).map(([k, n]) => `<button type="button" data-plst="${k}" class="${plStat === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
     <div class="idea-sort" style="margin-top:6px;border:0;padding-top:0;"><button type="button" data-plsort="new" class="${ideaSort === 'new' ? 'on' : ''}">🆕 최신</button><button type="button" data-plsort="like" class="${ideaSort === 'like' ? 'on' : ''}">❤️ 공감</button></div></div>`;
   const CN = Object.fromEntries(PL_CATS);
   box.innerHTML = list.length ? list.map(x => {
     const who = x.mine ? `나${x.anon ? ' (익명)' : ''}` : (x.anon ? (T ? `<span class="anon-who" data-reveal="${x.id}" title="눌러서 누군지 보기">${ideaReveal[x.id] ? '🙈 ' + esc(x.real || '') : '🙈 익명'}</span>` : '🙈 익명') : esc(x.from));
-    return `<div class="idea ${x.secret ? 'secret' : ''} ${x.mine ? 'mine' : ''}"><div class="ih">${x.cat !== 'free' ? `<span class="pl-tag">${CN[x.cat] || ''}</span>` : ''}<b>${who}</b>${x.secret ? '<span>🔒 선생님만</span>' : ''}<span style="margin-left:auto;">${esc(String(x.t).slice(5, 16))}</span></div>
+    return `<div class="idea ${x.secret ? 'secret' : ''} ${x.mine ? 'mine' : ''}"><div class="ih">${x.cat !== 'free' ? `<span class="pl-tag">${CN[x.cat] || ''}</span>` : ''}<b>${who}</b>${x.secret ? '<span>🔒 선생님만</span>' : ''}<span style="margin-left:auto;">${esc(String(x.t).slice(5, 16))}</span>${sub === 'op' ? `<span class="pl-st s-${x.st || ''}">${(PL_ST.find(p => p[0] === (x.st || '')) || PL_ST[0])[1]}</span>` : ''}</div>
       <div class="it">${esc(x.text)}</div>
       ${x.reply ? `<div class="pl-reply">💌 <b>시내T</b> ${esc(x.reply)}</div>` : ''}
+      ${T && sub === 'op' ? `<div class="pl-stset">${PL_ST.map(([k, n]) => `<button type="button" data-plstset="${x.id}" data-st="${k}" class="${(x.st || '') === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
       <div class="if">${T ? `<button type="button" class="idel" data-plreply="${x.id}">✍️ ${x.reply ? '답 고치기' : '답하기'}</button>` : ''}${x.mine || T ? `<button type="button" class="idel" data-idel="${x.id}">🗑 지우기</button>` : ''}${!x.mine && !T && !x.secret ? `<button type="button" class="idel" data-plrep="${x.id}">🚨 신고</button>` : ''}${x.secret ? '' : `<button type="button" class="like ${x.liked ? 'on' : ''}" data-ilike="${x.id}">❤️ ${x.n}</button>`}</div></div>`;
   }).join('') : `<div class="empty">${sub === 'op'? '아직 의견이 없어요. 첫 의견을 올려 보자! ': '아직 글이 없어요. 첫 글을 써 보자! '}</div>`;
 }
@@ -3826,6 +3836,8 @@ function plazaClick(t){
   const c = t.closest('[data-plcat]'); if (c){ plCat = c.dataset.plcat; renderPlaza(true); return true; }
   const m = t.closest('[data-plmode]'); if (m){ plMode = m.dataset.plmode; renderPlaza(true); return true; }
   const f = t.closest('[data-plf]'); if (f){ plFilter = f.dataset.plf; if (plFilter !== 'all') plCat = plFilter; renderPlaza(true); return true; }
+  const ps = t.closest('[data-plst]'); if (ps){ plStat = ps.dataset.plst; renderPlaza(false); return true; }
+  const pss = t.closest('[data-plstset]'); if (pss){ ideaCall('ideaStatus', { id: +pss.dataset.plstset, st: pss.dataset.st }).then(j => { if (j && j.error) toast(j.error === 'auth' ? '선생님만 바꿀 수 있어요' : '서버 코드를 새로 배포해야 해요'); else if (j) toast('🏷️ 상태를 바꿨어요'); }); return true; }
   const so = t.closest('[data-plsort]'); if (so){ ideaSort = so.dataset.plsort; renderPlaza(false); return true; }
   if (t.closest('#plSend')){ plSend(); return true; }
   const rp = t.closest('[data-plreply]'); if (rp){ const x = ideas.find(i => i.id === +rp.dataset.plreply); const v = prompt('💌 시내T 답 (비우면 답이 지워져요)', (x && x.reply) || ''); if (v !== null) ideaCall('ideaReply', { id: +rp.dataset.plreply, text: v.trim() }).then(j => { if (j && !j.error) toast('답을 달았어요'); }); return true; }

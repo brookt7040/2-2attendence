@@ -53,7 +53,8 @@ const MAIL_SHEET = '편지함', MAIL_HEADER = ['번호', '시간', '보낸 사�
 const DIARY_SHEET = '일기장', DIARY_HEADER = ['번호', '날짜', '이름', '내용(가림)', '시간'];
 const MENU_SHEET = '급식번역', MENU_HEADER = ['번호', '날짜', '이름', '영어 메뉴', '상태', '시간'];
 const STORY_SHEET = '스토리답', STORY_HEADER = ['스토리', '이름', '답', '시간'];
-const IDEA_SHEET = '마을의견', IDEA_HEADER = ['번호', '시간', '보낸 사람', '익명', '비밀', '내용', '좋아요', '상태', '종류', '시내T 답', '답 시간'];
+const IDEA_SHEET = '마을의견', IDEA_HEADER = ['번호', '시간', '보낸 사람', '익명', '비밀', '내용', '좋아요', '상태', '종류', '시내T 답', '답 시간', '진행'];
+const IDEA_ST_ = ['', 'review', 'done', 'hold', 'no'];   // 새 의견 · 검토중 · 반영 · 보류 · 안 함
 const IDEA_CATS_ = ['free', 'mission', 'board', 'cat', 'shop', 'village', 'q', 'etc'];   // 💬 우리 반 광장: 자유 게시판 · 💡 의견함(출석부·고양이·상점·마을·질문·기타)
 const ASK_SHEET = '건의함', ASK_HEADER = ['번호', '시간', '보낸 사람', '종류', '내용', '익명', '답변', '답변 시간', '상태'];
 // 기본 금지어 (선생님이 설정에서 더 넣을 수 있어요) — 걸리면 민망한 애교 말로 바뀌어요
@@ -1347,11 +1348,11 @@ function studentAsk_(name, body) {
 function readIdeas_() {
   const sh = sheet_(IDEA_SHEET, IDEA_HEADER), n = sh.getLastRow();
   if (n < 2) return [];
-  return sh.getRange(2, 1, n - 1, 11).getValues().map(function (r, i) {
+  return sh.getRange(2, 1, n - 1, 12).getValues().map(function (r, i) {
     let likes = []; try { likes = JSON.parse(String(r[6] || '[]')) || []; } catch (e) {}
     const cat = IDEA_CATS_.indexOf(String(r[8])) >= 0 ? String(r[8]) : 'village';
     return { row: i + 2, id: Number(r[0]), t: String(r[1]), from: String(r[2]), anon: String(r[3]) === '예', secret: String(r[4]) === '예', text: String(r[5]), likes: likes, del: String(r[7]) === '삭제',
-      cat: cat, reply: String(r[9] || ''), rt: String(r[10] || '') };
+      cat: cat, reply: String(r[9] || ''), rt: String(r[10] || ''), st: IDEA_ST_.indexOf(String(r[11] || '')) >= 0 ? String(r[11] || '') : '' };
   }).filter(function (x) { return x.id && !x.del; });
 }
 function studentIdea_(name, body) {
@@ -1368,7 +1369,7 @@ function studentIdea_(name, body) {
         const id = Number(props_().getProperty('ideaSeq') || 0) + 1; props_().setProperty('ideaSeq', String(id));
         const cat = IDEA_CATS_.indexOf(String(body.cat)) >= 0 ? String(body.cat) : 'village', secret = !!body.secret && cat !== 'free';
         const sh = sheet_(IDEA_SHEET, IDEA_HEADER);
-        if (String(sh.getRange(1, 9).getValues()[0][0]) !== '종류') sh.getRange(1, 1, 1, IDEA_HEADER.length).setValues([IDEA_HEADER]);
+        if (String(sh.getRange(1, 12).getValues()[0][0]) !== '진행') sh.getRange(1, 1, 1, IDEA_HEADER.length).setValues([IDEA_HEADER]);
         sh.appendRow([id, "'" + nowStr_(), name, body.anon ? '예' : '', secret ? '예' : '', text, '[]', '', cat, '', '']);
         if (!body.anon && !secret && cat === 'village') addNews_(name, 'idea');
         props_().setProperty('ideaLast:' + name, String(Date.now()));
@@ -1382,6 +1383,17 @@ function studentIdea_(name, body) {
         const it = readIdeas_().filter(function (x) { return x.id === Number(body.id); })[0], sh = sheet_(IDEA_SHEET, IDEA_HEADER);
         const text = String(body.text || '').trim().slice(0, 300);
         if (!it) error = 'none'; else { sh.getRange(it.row, 10, 1, 2).setValues([[text, text ? "'" + nowStr_() : '']]); }
+      } finally { lock.releaseLock(); }
+    }
+  } else if (body.op === 'ideaStatus') {          // 🏷️ 진행 상태 (선생님만)
+    if (!isT) error = 'auth';
+    else if (IDEA_ST_.indexOf(String(body.st || '')) < 0) error = 'bad';
+    else {
+      const lock = lightLock_(15000);
+      try {
+        const it = readIdeas_().filter(function (x) { return x.id === Number(body.id); })[0], sh = sheet_(IDEA_SHEET, IDEA_HEADER);
+        if (String(sh.getRange(1, 12).getValues()[0][0]) !== '진행') sh.getRange(1, 1, 1, IDEA_HEADER.length).setValues([IDEA_HEADER]);
+        if (!it) error = 'none'; else sh.getRange(it.row, 12).setValue(String(body.st || ''));
       } finally { lock.releaseLock(); }
     }
   } else if (body.op === 'ideaReport') {
@@ -1412,7 +1424,7 @@ function studentIdea_(name, body) {
   const list = readIdeas_().filter(function (x) { return !x.secret || isT || x.from === name; }).map(function (x) {
     const mine = x.from === name;
     return { id: x.id, t: x.t, text: x.text, anon: x.anon, secret: x.secret, mine: mine, from: x.anon && !mine ? '' : x.from,
-      real: isT ? x.from : undefined, n: x.likes.length, liked: x.likes.indexOf(name) >= 0, cat: x.cat, reply: x.reply, rt: x.rt };
+      real: isT ? x.from : undefined, n: x.likes.length, liked: x.likes.indexOf(name) >= 0, cat: x.cat, reply: x.reply, rt: x.rt, st: x.st };
   }).reverse();
   return { ok: true, error: error, ideas: list, teacher: isT };
 }
