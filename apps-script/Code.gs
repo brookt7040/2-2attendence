@@ -1502,7 +1502,7 @@ function villageState_() {
   };
 }
 /* 🏘️ 마을 활동 EXP (소소하게): 놀이 · 하나랑 놀기 · 인사 3번마다 +2 EXP, 하루 최대 +10 */
-const VEXP_EVERY_ = 3, VEXP_GAIN_ = 2, VEXP_MAX_ = 10;
+const VEXP_EVERY_ = 3, VEXP_GAIN_ = 2, VEXP_MAX_ = 30;
 /* ---------------- ⏱ 횟수 제한 (학생 앱 👑 관리 → RPG → 횟수 제한) ----------------
  * 0 = 무제한 · 학생별로 따로 정하거나(per) 막을 수 있어요(block) · event 날짜는 그날 하루 전부 무제한 */
 const LIMIT_DEF_ = { hana: HANA_DAILY, act: VILLAGE_ACT_DAILY, game: null, bet: null, vexp: VEXP_MAX_, gather: 60, gatherExp: 40, sellCoin: 100, vclose: '18:00', gatherGap: 3, gatherRun: 20, gatherRest: 3, sell: 0, find: 0 };
