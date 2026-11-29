@@ -853,6 +853,21 @@ function migrateV66_() {
     props_().setProperty('mig:v66', '1'); bump_();
   } catch (e) { console.log('mig66 ' + e); } finally { lock.releaseLock(); }
 }
+/* 🔧 v66b 한 번만: 미션 EXP 1.5배 (냥글리시 단어 시험 보상 EXP도) */
+function migrateV66b_() {
+  if (props_().getProperty('mig:v66b') === '1') return;
+  let lock; try { lock = LockService.getScriptLock(); lock.waitLock(15000); } catch (e) { return; }
+  try {
+    if (props_().getProperty('mig:v66b') === '1') return;
+    const db = readRows_(), eco = (db.map.config || {}).economy;
+    if (eco) {
+      (eco.missions || []).forEach(function (m) { if (Number(m.exp) > 0) m.exp = Math.round(Number(m.exp) * 1.5); });
+      if (eco.engReward && Number(eco.engReward.exp) > 0) eco.engReward.exp = Math.round(Number(eco.engReward.exp) * 1.5);
+      eco.rev = (Number(eco.rev) || 0) + 1; writeRows_(db, ['config']); cacheDrop_(['v:pub']);
+    }
+    props_().setProperty('mig:v66b', '1'); bump_();
+  } catch (e) { console.log('mig66b ' + e); } finally { lock.releaseLock(); }
+}
 function migrateV64_() {
   if (props_().getProperty('mig:v64') === '1') return;
   let lock; try { lock = LockService.getScriptLock(); lock.waitLock(15000); } catch (e) { return; }
@@ -872,7 +887,7 @@ function migrateV64_() {
   } catch (e) {} finally { lock.releaseLock(); }
 }
 function handleStudentCore_(body) {
-  migrateV64_(); migrateV66_(); propsGc_();
+  migrateV64_(); migrateV66_(); migrateV66b_(); propsGc_();
   const name = String(body.name || '');
   const chk = checkStudent_(name, body.pin);
   if (!chk.ok) return chk;
@@ -1509,10 +1524,10 @@ function villageState_() {
   };
 }
 /* 🏘️ 마을 활동 EXP (소소하게): 놀이 · 하나랑 놀기 · 인사 3번마다 +2 EXP, 하루 최대 +10 */
-const VEXP_EVERY_ = 3, VEXP_GAIN_ = 2, VEXP_MAX_ = 30;
+const VEXP_EVERY_ = 3, VEXP_GAIN_ = 2, VEXP_MAX_ = 20;
 /* ---------------- ⏱ 횟수 제한 (학생 앱 👑 관리 → RPG → 횟수 제한) ----------------
  * 0 = 무제한 · 학생별로 따로 정하거나(per) 막을 수 있어요(block) · event 날짜는 그날 하루 전부 무제한 */
-const LIMIT_DEF_ = { hana: HANA_DAILY, act: VILLAGE_ACT_DAILY, game: null, bet: null, vexp: VEXP_MAX_, gather: 60, gatherExp: 40, sellCoin: 100, vclose: '18:00', gatherGap: 3, gatherRun: 20, gatherRest: 3, sell: 0, find: 0 };
+const LIMIT_DEF_ = { hana: HANA_DAILY, act: VILLAGE_ACT_DAILY, game: null, bet: null, vexp: VEXP_MAX_, gather: 60, gatherExp: 20, vcoin: 60, vclose: '18:00', gatherGap: 3, gatherRun: 20, gatherRest: 3, sell: 0, find: 0 };
 function limitsRaw_() { try { return JSON.parse(props_().getProperty('limits') || '{}') || {}; } catch (e) { return {}; } }
 function limits_() {
   const L = limitsRaw_(), out = {};
@@ -1591,6 +1606,15 @@ function findsNow_() {
 const GQ_FRESH_ = 90000, GQ_SIT_ = 300000, GQ_WARN_ = 30000;
 function gqOf_(o) { const now = Date.now(); return (cacheGet_('gq:' + o, []) || []).filter(function (x) { return now - x.ts < GQ_FRESH_; }); }
 function gqSet_(o, list) { cachePut_('gq:' + o, list); }
+/* 💰 마을 코인 하루 상한 (판매 · 분수 동전 · 줍기 · 보물상자 · 소원 별 합쳐서): 넘기는 마지막 한 번은 제값, 그다음부터 0 */
+function vcoinFull_(name) { if (isTeacherName_(name)) return false; const cap = lim_('vcoin', name); return cap < 0 || (cap > 0 && dayCount_('vc:' + name) >= cap); }
+function vcoinTake_(name, amt) {
+  if (isTeacherName_(name) || !(amt > 0)) return amt;
+  const cap = lim_('vcoin', name); if (cap < 0) return 0; if (cap === 0) return amt;
+  if (dayCount_('vc:' + name) >= cap) return 0;
+  dayCount_('vc:' + name, amt); return amt;
+}
+function vcoinLeft_(name) { const cap = lim_('vcoin', name); return cap > 0 ? Math.max(0, cap - dayCount_('vc:' + name)) : -1; }
 function gsOf_(name) { try { return JSON.parse(props_().getProperty('gs:' + name) || 'null'); } catch (e) { return null; } }
 function studentGather_(name, body) {
   const cfg = chatCfg_(), T = isTeacherName_(name), op = body.op, ds = todayStr_();
@@ -1637,11 +1661,11 @@ function studentGather_(name, body) {
         let exp = GATHER_EXP_[it[3]] || 2; if (ecap > 0) exp = Math.max(0, Math.min(exp, ecap - eGot));
         props_().setProperty('gl:' + name, String(Date.now())); dayCount_('gc:' + name, 1); if (exp) dayCount_('ge:' + name, exp);
         if (exp && !T) expQueue_(name, exp, '채집: ' + it[1]);
-        let coins = 0;
-        if (g === 'coin') { coins = it[4]; if (!T) addCoin_(name, coins, '분수 동전: ' + it[1], '채집', '', []); }
+        let coins = 0, res0cap = false;
+        if (g === 'coin') { coins = vcoinTake_(name, it[4]); if (!coins) res0cap = true; if (coins && !T) addCoin_(name, coins, '분수 동전: ' + it[1], '채집', '', []); }
         else { const b = bagOf_(name); b.items[it[0]] = (b.items[it[0]] || 0) + 1; b.dex[it[0]] = 1; props_().setProperty('bag:' + name, JSON.stringify(b)); }
         if (it[3] >= 2) addNews_(name, 'gather:' + it[1]);
-        res = { item: { id: it[0], name: it[1], ic: it[2], rar: it[3] }, g: g, verb: GATHER_[g].verb, exp: exp, coins: coins, count: cnt + 1, left: lm > 0 ? lm - cnt - 1 : -1, gap: gap, warn: warn, lucky: lucky };
+        res = { item: { id: it[0], name: it[1], ic: it[2], rar: it[3] }, g: g, verb: GATHER_[g].verb, exp: exp, coins: coins, count: cnt + 1, left: lm > 0 ? lm - cnt - 1 : -1, gap: gap, warn: warn, lucky: lucky, vcap: res0cap, expCap: ecap > 0 && !exp };
         gqSet_(o, gqOf_(o).filter(function (x) { return x.n !== name; }));
         // 😪 지침: 한 자리에서 N번 연속하면 M분 쉬어야 해요 (다른 지도 채집터는 바로 OK)
         const run = lim_('gatherRun', name), restM = lim_('gatherRest', name) || 3;
@@ -1664,16 +1688,15 @@ function studentGather_(name, body) {
       else {
         const k0 = dayCount_('ps:' + name + ':' + id); let total = 0, eaten = 0;
         for (let i = 0; i < n; i++) { const p0 = priceOf_(id, k0 + i); total += p0; if (!p0) eaten++; }
-        const scap = T ? 0 : lim_('sellCoin', name), sGot = dayCount_('sv:' + name);   // 💰 판매 코인 하루 한도
-        if (scap > 0 && total > 0 && sGot >= scap) { error = 'sellcap'; res.sellCap = scap; }
+        const scap = T ? 0 : lim_('vcoin', name);   // 💰 마을 코인 하루 한도 (판매 · 분수 · 줍기 · 소원 합쳐서)
+        if (total > 0 && vcoinFull_(name)) { error = 'sellcap'; res.sellCap = scap; }
         else {
-        const capped = scap > 0 && sGot + total >= scap ? 1 : 0;   // 한도를 넘기는 마지막 판매는 제값을 다 줘요 (그다음부터 못 팔아요)
-        if (total) dayCount_('sv:' + name, total);
+        total = vcoinTake_(name, total); const capped = vcoinFull_(name) ? 1 : 0;
         dayCount_('ps:' + name + ':' + id, n);
         b.items[id] -= n; if (!b.items[id]) delete b.items[id]; props_().setProperty('bag:' + name, JSON.stringify(b));
         dayCount_('sc:' + name, 1);
         if (!T && total) addCoin_(name, total, '판매: ' + it.name + ' ×' + (n - eaten), '판매', '', []);
-        res = { sold: { name: it.name, n: n, coins: total, eaten: eaten, capped: capped, cap: scap, left: scap > 0 ? Math.max(0, scap - sGot - total) : -1 } };
+        res = { sold: { name: it.name, n: n, coins: total, eaten: eaten, capped: capped, cap: scap, left: vcoinLeft_(name) } };
         }
       }
     } else if (op === 'sellFurn') {                // 🔁 중고 장터: 안 쓰는 가구를 반값에
@@ -1695,9 +1718,9 @@ function studentGather_(name, body) {
     } else if (op === 'wish') {                    // 🌟 소원 별: 하루 한 번 0~10코인
       if (props_().getProperty('wish:' + name + ':' + ds)) error = 'done';
       else {
-        const r = Math.random(), c = r < 0.3 ? 0 : r < 0.75 ? 1 + Math.floor(Math.random() * 3) : r < 0.95 ? 4 + Math.floor(Math.random() * 4) : 8 + Math.floor(Math.random() * 3);
-        props_().setProperty('wish:' + name + ':' + ds, String(c)); if (c && !T) addCoin_(name, c, '소원 별', '우연', '', []);
-        res = { wish: c };
+        const r = Math.random(), c0 = r < 0.3 ? 0 : r < 0.75 ? 1 + Math.floor(Math.random() * 3) : r < 0.95 ? 4 + Math.floor(Math.random() * 4) : 8 + Math.floor(Math.random() * 3);
+        const c = vcoinTake_(name, c0); props_().setProperty('wish:' + name + ':' + ds, String(c)); if (c && !T) addCoin_(name, c, '소원 별', '우연', '', []);
+        res = { wish: c, vcap: c0 > 0 && !c };
       }
     } else if (op === 'find') {                    // ✨ 반짝이는 동전 · 🎁 보물상자 (먼저 누른 친구만)
       const id = String(body.id || ''), f = findsNow_().filter(function (x) { return x.id === id; })[0], lm = lim_('find', name), cnt = dayCount_('fc:' + name);
@@ -1706,15 +1729,15 @@ function studentGather_(name, body) {
       else if (lm > 0 && cnt >= lm) error = 'limit';
       else {
         props_().setProperty('found:' + id, name); dayCount_('fc:' + name, 1);
-        const c = f.kind === 'chest' ? 20 + Math.floor(Math.random() * 31) : 1 + Math.floor(Math.random() * 3);
-        if (!T) addCoin_(name, c, f.kind === 'chest' ? '숲속 보물상자' : '길에서 주운 동전', '우연', '', []);
+        const c = vcoinTake_(name, f.kind === 'chest' ? 20 + Math.floor(Math.random() * 31) : 1 + Math.floor(Math.random() * 3));
+        if (!T && c) addCoin_(name, c, f.kind === 'chest' ? '숲속 보물상자' : '길에서 주운 동전', '우연', '', []);
         if (f.kind === 'chest') addNews_(name, 'chest');
-        res = { found: { kind: f.kind, coins: c } };
+        res = { found: { kind: f.kind, coins: c, vcap: !c } };
       }
     }
     const b = bagOf_(name), bk = bankOf_(name);
     return Object.assign({ ok: true, error: error, bag: b.items, dex: b.dex, market: marketView_(name), bank: { a: bk.a, gain: bk.gain, rate: BANK_RATE_, cap: BANK_CAP_ }, wished: props_().getProperty('wish:' + name + ':' + ds) != null,
-      banned: banOf_(name), gathered: dayCount_('gc:' + name), gatherLeft: (function () { const l = lim_('gather', name); return l < 0 ? 0 : l === 0 ? -1 : Math.max(0, l - dayCount_('gc:' + name)); })(), gap: lim_('gatherGap', name) || 3, finds: findsNow_() }, res);
+      banned: banOf_(name), gathered: dayCount_('gc:' + name), gatherLeft: (function () { const l = lim_('gather', name); return l < 0 ? 0 : l === 0 ? -1 : Math.max(0, l - dayCount_('gc:' + name)); })(), gap: lim_('gatherGap', name) || 3, finds: findsNow_(), vcoin: { got: dayCount_('vc:' + name), cap: lim_('vcoin', name) } }, res);
   } finally { lock.releaseLock(); }
 }
 /* 🚨 수업 시간 압수: 시간표의 'N교시' 시간(점심 제외)에 채집 · 팔기 등을 하면 경고 없이

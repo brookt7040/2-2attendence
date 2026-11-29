@@ -7365,7 +7365,7 @@ function openVillage(opts){
     }
     if (j.warn) setTimeout(() => say('👋 친구가 기다리고 있어요! 30초 뒤에 자리를 양보해요', 4000), 2800);
     if (j.tired){ setTimeout(() => { const c2 = me(); if (c2 && c2.sit && c2.sit.s === o0){ c2.sit = null; showActs(null); c2.ty = Math.min((MAP_WALK[scene] || WALK).y1, c2.y + 50); sendMove(Object.assign({}, c2, { y: c2.ty })); } gatherStop(); say(`😪 ${(j.run || {}).max || 20}번 연속 했더니 지쳤어요! ${j.tired}분 쉬거나 다른 지도 채집터로 가요`, 4500); }, 2800); }
-    const it = j.item || {}, msg = `${j.lucky ? '🍀 ' : ''}${it.ic} ${it.name}${j.coins ? '' : '을(를)'} ${spot.verb}! ${RAR_NM[it.rar] || ''} +${j.exp} EXP${j.coins ? ` +${j.coins}🐾` : ''}`;
+    const it = j.item || {}, msg = `${j.lucky ? '🍀 ' : ''}${it.ic} ${it.name}${j.coins ? '' : '을(를)'} ${spot.verb}! ${RAR_NM[it.rar] || ''} +${j.exp} EXP${j.coins ? ` +${j.coins}🐾` : ''}${j.vcap ? ' · 💰 오늘 마을 코인은 다 벌었어요' : ''}${j.expCap ? ' · ✨ 오늘 채집 EXP는 다 받았어요' : ''}`;
     c.bubble = { text: `${it.ic} ${it.name}${it.rar ? ' ' + RAR_NM[it.rar] : ''}`, until: Date.now() + 4000 };
     if (j.exp) floatGain(`+${j.exp} EXP`); if (j.coins) setTimeout(() => floatGain(`+${j.coins}🐾`, '#FFFFFF'), 300);
     say(msg, it.rar >= 2 ? 4500 : 2600); emote(it.rar >= 2 ? '🎉' : it.ic, true);
@@ -7453,8 +7453,8 @@ function openVillage(opts){
       if (!j || !j.ok){ say('연결이 안 돼요'); return; }
       bagInfo = Object.assign(bagInfo || {}, j);
       if (j.error === 'confiscated' || j.error === 'banned'){ say(j.error === 'confiscated' ? '🚨 수업 시간이라 가방이 압수됐어요. 오늘은 채집 · 팔기를 할 수 없어요' : '🚨 오늘은 압수돼서 팔 수 없어요', 6000); closePanel(); if (opts.refresh) opts.refresh(); return; }
-      if (j.error) say({ noitem:'가방에 없어요', poor:'코인이 모자라요', limit:'오늘은 더 팔 수 없어요', blocked:'지금은 팔 수 없어요', placed:'집에 놓은 가구는 못 팔아요', sellcap:`💰 오늘 판매로 벌 수 있는 ${j.sellCap || 100}코인을 다 벌었어요! 내일 또 팔아요 (가방은 그대로예요)`, bad:'서버 코드를 새로 배포해야 해요', closed:'지금은 마을 쉬는 시간이에요' }[j.error] || '하지 못했어요', 2800);
-      else if (j.sold){ if (j.sold.coins) floatGain(`+${j.sold.coins}🐾`, '#FFFFFF'); const ea = j.sold.eaten || 0; if (ea && !j.sold.coins){ say(`🐱 하나가 ${j.sold.name} ${ea}개를 냠냠 맛있게 먹었어요! (오늘 6번째부터는 하나 간식)`, 3500); emote('😋', true); } else { say(`💰 ${j.sold.name} ×${j.sold.n - ea} → +${j.sold.coins}🐾${ea ? ` · 🐱 ${ea}개는 하나가 냠냠` : ''}${j.sold.capped ? ` · 오늘 판매 한도(${j.sold.cap}코인) 다 찼어요!` : j.sold.left >= 0 && j.sold.left <= 30 ? ` · 오늘 ${j.sold.left}코인 더 벌 수 있어요` : ''}`, 3600); emote('💰', true); } }
+      if (j.error) say({ noitem:'가방에 없어요', poor:'코인이 모자라요', limit:'오늘은 더 팔 수 없어요', blocked:'지금은 팔 수 없어요', placed:'집에 놓은 가구는 못 팔아요', sellcap:`💰 오늘 마을에서 벌 수 있는 ${j.sellCap || 60}코인을 다 벌었어요! 내일 또 팔아요 (가방은 그대로예요)`, bad:'서버 코드를 새로 배포해야 해요', closed:'지금은 마을 쉬는 시간이에요' }[j.error] || '하지 못했어요', 2800);
+      else if (j.sold){ if (j.sold.coins) floatGain(`+${j.sold.coins}🐾`, '#FFFFFF'); const ea = j.sold.eaten || 0; if (ea && !j.sold.coins){ say(`🐱 하나가 ${j.sold.name} ${ea}개를 냠냠 맛있게 먹었어요! (오늘 6번째부터는 하나 간식)`, 3500); emote('😋', true); } else { say(`💰 ${j.sold.name} ×${j.sold.n - ea} → +${j.sold.coins}🐾${ea ? ` · 🐱 ${ea}개는 하나가 냠냠` : ''}${j.sold.capped ? ` · 오늘 마을 코인(${j.sold.cap}) 다 찼어요!` : j.sold.left >= 0 && j.sold.left <= 30 ? ` · 오늘 마을에서 ${j.sold.left}코인 더 벌 수 있어요` : ''}`, 3600); emote('💰', true); } }
       else if (bk) say(bk.dataset.bank === 'dep' ? '🏦 맡겼어요!' : '🏦 찾았어요!', 2000);
       if (opts.refresh) opts.refresh();
       renderMarket(shop);
@@ -7474,7 +7474,7 @@ function openVillage(opts){
     if (opts.viewOnly || !opts.call){ say(f.kind === 'chest' ? '🎁 보물상자가 있어요! 학생 앱에서 열 수 있어요' : '✨ 반짝이는 동전이 떨어져 있어요!'); return true; }
     const j = await opts.call('find', { id: f.id }).catch(() => null);
     state.finds = (state.finds || []).filter(q => q.id !== f.id);
-    if (j && j.ok && j.found){ floatGain(`+${j.found.coins}🐾`, '#FFFFFF'); say(f.kind === 'chest' ? `🎁 숲속 보물상자를 열었어요! +${j.found.coins}🐾` : `✨ 길에서 동전을 주웠어요! +${j.found.coins}🐾`, 3500); emote(f.kind === 'chest' ? '🎉' : '🪙', true); if (opts.refresh) opts.refresh(); }
+    if (j && j.ok && j.found){ if (j.found.coins) floatGain(`+${j.found.coins}🐾`, "#FFFFFF"); say(j.found.vcap ? '💰 오늘 마을 코인은 다 벌어서 빈손이에요… 내일 또!' : f.kind === 'chest' ? `🎁 숲속 보물상자를 열었어요! +${j.found.coins}🐾` : `✨ 길에서 동전을 주웠어요! +${j.found.coins}🐾`, 3500); emote(f.kind === 'chest' ? '🎉' : '🪙', true); if (opts.refresh) opts.refresh(); }
     else if (j && (j.error === 'confiscated' || j.error === 'banned')){ say(j.error === 'confiscated' ? '🚨 수업 시간이라 압수됐어요. 오늘은 채집 · 줍기를 할 수 없어요' : '🚨 오늘은 압수돼서 주울 수 없어요', 6000); if (opts.refresh) opts.refresh(); }
     else say(j && j.error === 'gone' ? '앗, 누가 먼저 주워 갔어요!' : j && j.error === 'limit' ? '오늘은 더 못 주워요' : '줍지 못했어요', 2500);
     return true;
@@ -7487,7 +7487,7 @@ function openVillage(opts){
     if (j.error === 'confiscated' || j.error === 'banned') return say('🚨 수업 시간이라 압수됐어요. 오늘은 채집 · 소원 빌기를 할 수 없어요', 6000);
     if (j.error) return say('지금은 소원을 빌 수 없어요');
     if (j.wish) floatGain(`+${j.wish}🐾`, '#FFFFFF');
-    say(j.wish ? `🌟 소원이 이루어졌어요! +${j.wish}🐾` : '🌟 소원을 빌었어요… 이번엔 별이 조용하네요', 3500); emote('🌟', true); if (j.wish && opts.refresh) opts.refresh();
+    say(j.wish ? `🌟 소원이 이루어졌어요! +${j.wish}🐾` : j.vcap ? '🌟 소원을 빌었어요… (오늘 마을 코인은 다 벌었어요)' : '🌟 소원을 빌었어요… 이번엔 별이 조용하네요', 3500); emote('🌟', true); if (j.wish && opts.refresh) opts.refresh();
   }
   /* 🗺️ 미니맵 (오른쪽 아래): 동글 섬 지도 — 지역마다 색이 달라요 · 내 위치(빨간 점) · 우리 집(🏠) · 누르면 그 지도로 */
   const mini = $q('.vg-mini'), mctx = mini.getContext('2d');
