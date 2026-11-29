@@ -843,6 +843,13 @@ function migrateV66_() {
     // ⏱ 마을 EXP 한도: 0(무제한)으로 저장돼 있으면 기본값 10으로
     try { const L = JSON.parse(props_().getProperty('limits') || '{}') || {}; if (Number(L.vexp) === 0) { delete L.vexp; props_().setProperty('limits', JSON.stringify(L)); } } catch (e) {}
     try { CacheService.getScriptCache().removeAll(['v:pub', 'v:inv', 'v:pos']); } catch (e) {}
+    // 🔧 11/27 두 번 압수된 것 돌려주기 · 장은호 · 한수정 채집 EXP 한도 소급 (Lv.5 0 EXP = 620부터)
+    const rows0 = readCoins_();
+    addCoin_('장은호', 148, '🔧 두 번 압수된 코인 돌려받기 (11/27)', '환불', 'fix66:coin:장은호', rows0);
+    expQueue_('김라희', 18, '🔧 두 번 압수된 EXP 돌려받기 (11/27)');
+    expQueue_('조영준', 36, '🔧 두 번 압수된 EXP 돌려받기 (11/27)');
+    expQueue_('장은호', -27, '🔧 채집 EXP 하루 한도 소급 적용 (Lv.5 0부터)');
+    expQueue_('한수정', -13, '🔧 채집 EXP 하루 한도 소급 적용 (Lv.5 0부터)');
     props_().setProperty('mig:v66', '1'); bump_();
   } catch (e) { console.log('mig66 ' + e); } finally { lock.releaseLock(); }
 }
@@ -1730,6 +1737,11 @@ function confiscate_(name, map, dry) {
   (((map['day:' + ds] || {}).bonus) || []).forEach(function (b) { if (b.who === name && /^채집/.test(b.item || '') && b.t && inClass_(map, b.t)) cut.exp += Number(b.exp) || 0; });
   let q = []; try { q = JSON.parse(props_().getProperty('expq') || '[]'); } catch (e) {}
   const keep = q.filter(function (x) { const hm = Utilities.formatDate(new Date(x.ts), 'Asia/Seoul', 'HH:mm'); const hit = x.n === name && /^채집/.test(x.why || '') && Utilities.formatDate(new Date(x.ts), 'Asia/Seoul', 'yyyy-MM-dd') === ds && inClass_(map, hm) && !x.lease; if (hit) cut.expq = (cut.expq || 0) + (Number(x.exp) || 0); return !hit; });
+  // 이미 오늘 압수한 만큼은 빼요 (다시 '압수 찾기'를 눌러도 두 번 빼앗지 않게)
+  const prevC = rows.reduce(function (a, r) { return a + (r.name === name && String(r.t).slice(0, 10) === ds && r.kind === '압수' && r.amt < 0 ? -r.amt : 0); }, 0);
+  let prevE = (((map['day:' + ds] || {}).bonus) || []).reduce(function (a, b0) { return a + (b0.who === name && /^🚨 압수/.test(b0.item || '') && Number(b0.exp) < 0 ? -Number(b0.exp) : 0); }, 0);
+  q.forEach(function (x) { if (x.n === name && /^🚨 압수/.test(x.why || '') && Number(x.exp) < 0 && Utilities.formatDate(new Date(x.ts), 'Asia/Seoul', 'yyyy-MM-dd') === ds) prevE += -Number(x.exp); });
+  cut.coins = Math.max(0, cut.coins - prevC); cut.exp = Math.max(0, cut.exp - prevE);
   const b = bagOf_(name); cut.items = Object.keys(b.items).reduce(function (a, k) { return a + b.items[k]; }, 0);
   if (dry) return cut;
   if (q.length !== keep.length) props_().setProperty('expq', JSON.stringify(keep));
