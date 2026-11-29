@@ -412,6 +412,8 @@ html.only-ask .tabs,html.only-ask #penBar{display:none !important;} html.only-as
 html.agit .tab[data-tab="notice"]{display:none !important;}
 html.agit:not(.only-comm) .tab[data-tab="village"],html.agit:not(.only-comm) .tab[data-tab="ask"]{display:none !important;}   /* 🎪 마을 · 광장은 커뮤니티 칸으로 */
 html.only-comm .tab:not([data-tab="village"]):not([data-tab="ask"]){display:none !important;} html.only-comm .tabs{grid-template-columns:1fr 1fr !important;}
+html.agit:not(.only-mis) .tab[data-tab="coin"]{display:none !important;}   /* 🎯 미션은 앱 위쪽 미션 칸으로 */
+html.only-mis .tabs{display:none !important;} html.only-mis .panel:not(#p-coin){display:none !important;} html.only-mis #p-coin{display:block !important;}
 html.only-notice .panel:not(#p-notice){display:none !important;} html.only-notice #p-notice{display:block !important;}
 /* 💬 대화 팝업 (앱 위쪽 💬 칩) */
 html.only-chat .top,html.only-chat .tabs,html.only-chat #penBar{display:none !important;}
@@ -496,7 +498,7 @@ html.off-chat .ch-in,html.off-chat .ch-quick{display:none !important;}
 <body>
 <script>
 /* 📱 2-2😻 앱 안: ?only=notice 는 📢 알림·종례 탭 (로그인 없이), 아지트에서는 알림·종례 칸을 빼요 */
-(function(){ const q = new URLSearchParams(location.search); let inApp = false; try { inApp = window.parent !== window && window.parent.location.origin === location.origin; } catch(e){} if (window.parent === window && !q.get('only') && !q.get('direct')){ const api = q.get('api'); location.replace('app.html?tab=me' + (api ? '&api=' + encodeURIComponent(api) : '')); return; }   /* 🔀 예전 주소로 오면 2-2😻 앱(탭 화면)으로 */ if (q.get('only') === 'notice') document.documentElement.classList.add('only-notice'); else if (q.get('only') === 'chat') document.documentElement.classList.add('only-chat'); else if (q.get('only') === 'ask') document.documentElement.classList.add('only-ask'); else if (q.get('only') === 'comm') document.documentElement.classList.add('agit', 'only-comm'); else if (inApp) document.documentElement.classList.add('agit'); })();
+(function(){ const q = new URLSearchParams(location.search); let inApp = false; try { inApp = window.parent !== window && window.parent.location.origin === location.origin; } catch(e){} if (window.parent === window && !q.get('only') && !q.get('direct')){ const api = q.get('api'); location.replace('app.html?tab=me' + (api ? '&api=' + encodeURIComponent(api) : '')); return; }   /* 🔀 예전 주소로 오면 2-2😻 앱(탭 화면)으로 */ if (q.get('only') === 'notice') document.documentElement.classList.add('only-notice'); else if (q.get('only') === 'chat') document.documentElement.classList.add('only-chat'); else if (q.get('only') === 'ask') document.documentElement.classList.add('only-ask'); else if (q.get('only') === 'comm') document.documentElement.classList.add('agit', 'only-comm'); else if (q.get('only') === 'mis') document.documentElement.classList.add('agit', 'only-mis'); else if (inApp) document.documentElement.classList.add('agit'); })();
 </script>
 <style>
 #bootOv{position:fixed;inset:0;z-index:30000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(160deg,#FFF5D1,#FFE3EE);color:#5B4636;font-size:1.4rem;text-align:center;transition:opacity .35s;}
@@ -4394,10 +4396,11 @@ function hanaTalk(){
 const COMM_TABS = ['village', 'ask'];
 function crossTab(t){   // 📱 앱 안: 🏠 아지트 ↔ 🎪 커뮤니티 칸 넘나들기
   const H = document.documentElement.classList; if (!IN_APP || !H.contains('agit') || !['me', 'coin', 'pad', 'village', 'ask'].includes(t)) return false;
-  if (COMM_TABS.includes(t) === H.contains('only-comm')) return false;
+  const want = COMM_TABS.includes(t) ? 'comm' : t === 'coin' ? 'mis' : 'me', here = H.contains('only-comm') ? 'comm' : H.contains('only-mis') ? 'mis' : 'me';
+  if (want === here) return false;
   try { window.parent.postMessage({ nyang:'act', act:'tab', name: t }, location.origin); } catch(e){} return true;
 }
-const homeTab = () => document.documentElement.classList.contains('only-comm') ? 'village' : document.documentElement.classList.contains('only-ask') ? 'ask' : 'me';
+const homeTab = () => document.documentElement.classList.contains('only-mis') ? 'coin' : document.documentElement.classList.contains('only-comm') ? 'village' : document.documentElement.classList.contains('only-ask') ? 'ask' : 'me';
 function showTab(t){
   if (crossTab(t)) return;
   if (t === 'coin' && me) coinCall('coins');
