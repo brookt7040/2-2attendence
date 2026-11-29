@@ -27,7 +27,7 @@ RA.load = async function(tab){
 const LIM_ROWS = [
   ['gather', '🎣 채집 (낚시 · 열매 · 별 · 동전 · 쓰레기통)', '하루 횟수'], ['gatherExp', '✨ 채집 EXP', '하루 상한'], ['gatherGap', '⏱ 채집 최소 간격', '초 (기본 3)'],
   ['gatherRun', '😪 한 자리 연속 채집 → 지침', '번 (기본 20 · 0 = 안 지침)'], ['gatherRest', '💤 지친 뒤 쉬는 시간', '분 (기본 3)'],
-  ['sell', '🏪 시장에 팔기', '하루 횟수'], ['find', '🍀 동전 줍기 · 보물상자', '하루 횟수'],
+  ['sell', '🏪 시장에 팔기', '하루 횟수'], ['sellCoin', '💰 판매로 버는 코인', '하루 상한'], ['find', '🍀 동전 줍기 · 보물상자', '하루 횟수'],
   ['hana', '🐱 하나랑 놀기', '하루 횟수'], ['act', '🎠 마을 놀이 (츄르 · 마시멜로 등)', '하루 횟수'], ['vexp', '🏘️ 마을 활동 EXP', '하루 상한'],
   ['game', '🎮 오락실 게임', '하루 판 수'], ['bet', '🎲 오락실 최대 베팅', '코인']
 ];
@@ -46,6 +46,7 @@ function limHtml(){
     <div class="box ra"><div class="box-head">🎉 오늘 하루 이벤트</div>
       <label class="ra-pause"><input type="checkbox" id="limEvent" ${ev ? 'checked' : ''}> <span><b>오늘은 전부 무제한!</b><br><small>${esc(d.today || '')} 하루만 · 내일 아침이면 저절로 원래대로 (막아 둔 학생은 계속 막혀요)</small></span></label></div>
     <div class="box ra"><div class="box-head">⏱ 반 전체 한도 <small>0 = 무제한 · 빈칸 = 기본값</small></div>
+      <div class="ra-row"><span>🌙 마을 문 닫는 시각</span><span><input type="time" data-limt="vclose" value="${esc(String(L.vclose != null ? L.vclose : (def.vclose || "18:00")))}" style="width:110px;"> <small>이후엔 마을 · 채집 · 시장 닫힘 (대화는 그대로)</small></span></div>
       ${LIM_ROWS.map(([k, n, u]) => `<div class="ra-row"><span>${n}</span><span><input type="number" min="0" data-lim="${k}" value="${L[k] != null && L[k] !== '' ? esc(String(L[k])) : ''}" placeholder="${dv(k) === 0 ? '무제한' : dv(k)}" style="width:80px;"> <small>${u}</small> <button type="button" class="np-btn" data-limun="${k}">무제한</button></span></div>`).join('')}
       <div style="text-align:right;margin-top:8px;"><button type="button" class="np-btn ok" id="limSave">💾 저장</button></div></div>
     <div class="box ra"><div class="box-head">👥 학생별 <small>오늘 기록 · 막기 · 채집 한도</small></div>
@@ -58,6 +59,7 @@ function limHtml(){
 }
 function limCollect(){
   const d = RA.data.lim || {}, L = Object.assign({}, d.limits || {}), per = {};
+  document.querySelectorAll('.ra [data-limt]').forEach(i => { L[i.dataset.limt] = i.value || ''; });
   document.querySelectorAll('.ra [data-lim]').forEach(i => { const v = i.value.trim(); if (v === '') delete L[i.dataset.lim]; else L[i.dataset.lim] = Math.max(0, Math.floor(Number(v) || 0)); });
   document.querySelectorAll('.ra [data-limblk]').forEach(c => { if (!c.checked) return; const n = c.dataset.limblk; (per[n] = per[n] || {}).block = ((per[n] || {}).block || []).concat([c.dataset.k]); });
   document.querySelectorAll('.ra [data-limper]').forEach(i => { const v = i.value.trim(); if (v === '') return; (per[i.dataset.limper] = per[i.dataset.limper] || {}).gather = Math.max(0, Math.floor(Number(v) || 0)); });

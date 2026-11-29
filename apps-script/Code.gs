@@ -29,7 +29,7 @@ const CLOSING_SHEET = '종례';
 const MEETING_SHEET = '학급회의';
 const URGENT_SHEET = '중요공지', URGENT_HEADER = '📌 중요 공지 (A2칸부터 한 줄에 하나 · 비우면 내려가요)';
 const CLOSING_HEADER = '📋 종례 — A2칸부터 한 줄에 하나씩 적으세요 (종례하기 화면에 자동 반영)';
-const API_VERSION = 65;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
+const API_VERSION = 66;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
 const COIN_SHEET = '냥코인', COIN_HEADER = ['번호', '시간', '이름', '코인', '내용', '구분', '중복키'];
 const REQ_SHEET = '신청', REQ_HEADER = ['번호', '시간', '이름', '종류', '항목', '코인', '상태', '처리 시간', '항목ID'];
 const EMOTES = ['👋', '💛', '😂', '😮', '🎉', '😭', '👍', '🐾', '💤', '🎣', '💧', '😺', '📸', '🙋', '✋'];
@@ -769,6 +769,83 @@ function featGate_(name, op) {
 }
 /* 🔧 v64 패치 한 번: 부지 규칙이 바뀌어서 학생 부지를 모두 길냥이집으로 (낸 부지 값은 돌려줘요) · 집 값 조금 올리기 */
 const HOUSE_PRICE_V64_ = { h_tent: 80, h_cabin: 200, h_cottage: 400, h_castle: 800 };
+/* 🧹 지난 기록 청소 (하루 한 번 · 첫 학생 요청 때): 날짜가 붙은 하루짜리 기록만 지워요
+ *   가방 · 도감 · 은행 · 집 · 코인 · 비밀번호처럼 날짜가 없는 건 절대 안 지워요
+ *   14일 지난 하루 기록(판매·채집 횟수 · 소원 · 마을 EXP 등) · 60일 지난 영어 · 압수 기록 */
+function propsGc_() {
+  const P = PropertiesService.getScriptProperties(), today = todayStr_();
+  if (P.getProperty('propsGcDay') === today) return;
+  try {
+    const ago = function (d) { return Utilities.formatDate(new Date(Date.now() - d * 86400000), 'Asia/Seoul', 'yyyy-MM-dd'); };
+    const cut14 = ago(14), cut60 = ago(60), cut21 = ago(21).replace(/-/g, ''), spCut = Math.floor(Date.now() / 900000) - 200;
+    const keys = Object.keys(P.getProperties()), del = [];
+    keys.forEach(function (k) {
+      let m;
+      if ((m = /^found:sp(\d+)$/.exec(k))) { if (Number(m[1]) < spCut) del.push(k); return; }
+      if ((m = /^found:ch(\d{8})$/.exec(k))) { if (m[1] < cut21) del.push(k); return; }
+      m = /(\d{4}-\d{2}-\d{2})/.exec(k); if (!m) return;
+      const keep60 = /^(eng|engr|banlog|wtr|wtp):/.test(k);
+      if (m[1] < (keep60 ? cut60 : cut14)) del.push(k);
+    });
+    const batch = del.slice(0, 400);
+    batch.forEach(function (k) { P.deleteProperty(k); });
+    try { CacheService.getScriptCache().removeAll(batch.map(function (k) { return 'P:' + k; })); } catch (e) {}
+    if (del.length <= 400) P.setProperty('propsGcDay', today);   // 남았으면 다음 요청 때 이어서
+    P.setProperty('propsGcLog', JSON.stringify({ at: new Date().toISOString(), keys: keys.length, del: batch.length, left: del.length - batch.length }));
+  } catch (e) {}
+}
+/* 🔧 v66 한 번만: ① '최  희' · '최 희' → '최희' 통일 ② 시험용 계정 '이하나' 지우기 ③ 마을 EXP 한도 원래대로(10) ④ 크리스마스 가구 */
+const RENAME_V66_ = { '최  희': '최희', '최 희': '최희' }, DROP_V66_ = ['이하나'];
+const XMAS_FURN_V66_ = [{ id: 'p_santa', name: '산타 인형', icon: '🎅', price: 80 }, { id: 'p_bell', name: '크리스마스 종', icon: '🔔', price: 40 }, { id: 'p_sock', name: '선물 양말', icon: '🧦', price: 40 },
+  { id: 'p_gift', name: '선물 더미', icon: '🎁', price: 60 }, { id: 'p_snowlamp', name: '눈꽃 조명', icon: '❄️', price: 70 }, { id: 'p_deer', name: '루돌프', icon: '🦌', price: 120, big: true }, { id: 'p_cookie', name: '진저브레드 쿠키', icon: '🍪', price: 30 }];
+function nameFix_(v) {   // JSON 안의 이름(값 · 키 · '+이름')을 바꾸고, 지울 이름은 빼요. 같은 날 두 이름이 다 있으면 EXP 높은 기록을 남겨요
+  const nn = function (x) { if (typeof x !== 'string') return x; if (RENAME_V66_[x]) return RENAME_V66_[x]; const m = /^([+-])(.*)$/.exec(x); if (m && RENAME_V66_[m[2]]) return m[1] + RENAME_V66_[m[2]]; return x; };
+  const dead = function (x) { return typeof x === 'string' && (DROP_V66_.indexOf(x) >= 0 || DROP_V66_.indexOf(x.replace(/^[+-]/, '')) >= 0); };
+  if (Array.isArray(v)) return v.filter(function (x) { if (dead(x)) return false; if (x && typeof x === 'object' && !Array.isArray(x)) { if (dead(x.who) || dead(x.name) || dead(x.n) || dead(x.from) || dead(x.to)) return false; } return true; }).map(nameFix_);
+  if (v && typeof v === 'object') {
+    const o = {};
+    Object.keys(v).forEach(function (k) {
+      if (dead(k)) return;
+      const k2 = nn(k), val = nameFix_(v[k]);
+      if (k2 in o && o[k2] && val && typeof val === 'object' && 'exp' in val) { if ((Number(val.exp) || 0) > (Number(o[k2].exp) || 0)) o[k2] = val; }
+      else if (!(k2 in o) || k2 === k) o[k2] = val;
+    });
+    return o;
+  }
+  return nn(v);
+}
+function migrateV66_() {
+  if (props_().getProperty('mig:v66') === '1') return;
+  let lock; try { lock = LockService.getScriptLock(); lock.waitLock(20000); } catch (e) { return; }
+  try {
+    if (props_().getProperty('mig:v66') === '1') return;
+    const db = readRows_(), keys = [];
+    Object.keys(db.map).forEach(function (k) { const a = JSON.stringify(db.map[k]), v = nameFix_(db.map[k]); if (JSON.stringify(v) !== a) { db.map[k] = v; keys.push(k); } });
+    const eco = (db.map.config || {}).economy;
+    if (eco) { eco.furn = eco.furn || []; XMAS_FURN_V66_.forEach(function (f) { if (!eco.furn.some(function (x) { return x.id === f.id; })) eco.furn.push(f); }); eco.rev = (Number(eco.rev) || 0) + 1; if (keys.indexOf('config') < 0) keys.push('config'); }
+    if (keys.length) writeRows_(db, keys);
+    // 📄 시트: 이름 칸 바꾸기 (지울 계정은 줄은 그대로 · 기록이 없어요)
+    [COIN_SHEET, REQ_SHEET, CHAT_SHEET, MAIL_SHEET, DIARY_SHEET, MENU_SHEET, STORY_SHEET, IDEA_SHEET, ASK_SHEET].forEach(function (nm) {
+      const sh = SpreadsheetApp.getActive().getSheetByName(nm); if (!sh || sh.getLastRow() < 2) return;
+      const rg = sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()), vals = rg.getValues(); let ch = false;
+      vals.forEach(function (r) { r.forEach(function (c, i) { if (typeof c === 'string' && RENAME_V66_[c]) { r[i] = RENAME_V66_[c]; ch = true; } }); });
+      if (ch) rg.setValues(vals);
+    });
+    // 🔑 저장소: 이름 붙은 키 옮기기 (비밀번호는 이름이 섞여 있어서 새로 정해야 해요) · 지울 계정 키 삭제 · 값 안의 이름도 바꾸기
+    const P = PropertiesService.getScriptProperties(), all = P.getProperties();
+    Object.keys(all).forEach(function (k) {
+      const parts = k.split(':'), hitDrop = parts.some(function (x) { return DROP_V66_.indexOf(x) >= 0; }), hitRen = parts.some(function (x) { return RENAME_V66_[x]; });
+      if (hitDrop || (hitRen && /^(pin|fail):/.test(k))) { props_().deleteProperty(k); return; }
+      let v = all[k]; try { const j = JSON.parse(v); if (j && typeof j === 'object') { const j2 = nameFix_(j); if (JSON.stringify(j2) !== JSON.stringify(j)) v = JSON.stringify(j2); } } catch (e) {}
+      if (hitRen) { const k2 = parts.map(function (x) { return RENAME_V66_[x] || x; }).join(':'); if (!(k2 in all)) props_().setProperty(k2, v); props_().deleteProperty(k); }
+      else if (v !== all[k]) props_().setProperty(k, v);
+    });
+    // ⏱ 마을 EXP 한도: 0(무제한)으로 저장돼 있으면 기본값 10으로
+    try { const L = JSON.parse(props_().getProperty('limits') || '{}') || {}; if (Number(L.vexp) === 0) { delete L.vexp; props_().setProperty('limits', JSON.stringify(L)); } } catch (e) {}
+    try { CacheService.getScriptCache().removeAll(['v:pub', 'v:inv', 'v:pos']); } catch (e) {}
+    props_().setProperty('mig:v66', '1'); bump_();
+  } catch (e) { console.log('mig66 ' + e); } finally { lock.releaseLock(); }
+}
 function migrateV64_() {
   if (props_().getProperty('mig:v64') === '1') return;
   let lock; try { lock = LockService.getScriptLock(); lock.waitLock(15000); } catch (e) { return; }
@@ -788,7 +865,7 @@ function migrateV64_() {
   } catch (e) {} finally { lock.releaseLock(); }
 }
 function handleStudentCore_(body) {
-  migrateV64_();
+  migrateV64_(); migrateV66_(); propsGc_();
   const name = String(body.name || '');
   const chk = checkStudent_(name, body.pin);
   if (!chk.ok) return chk;
@@ -959,6 +1036,15 @@ function chatCfg_() {
 /* ⏰ 쉬는 시간 해제: 선생님이 정한 시각까지 시간 제한 없이 열어요 */
 function free_() {
   try { return Object.assign({ chat: 0, game: 0 }, JSON.parse(props_().getProperty('free') || '{}')); } catch (e) { return { chat: 0, game: 0 }; }
+}
+/* 🌙 마을은 vclose(기본 18:00)부터 문 닫아요 (대화는 그대로) */
+function villageOpen_(cfg) {
+  if (!chatOpen_(cfg)) return false;
+  if (free_().chat > Date.now()) return true;
+  let vc = '18:00'; try { const L = limits_(); if (L && L.vclose !== undefined) vc = String(L.vclose || ''); } catch (e) {}
+  if (!vc) return true;
+  const t = Utilities.formatDate(new Date(), 'Asia/Seoul', 'HH:mm');
+  return t >= '07:00' && t < vc;
 }
 function chatOpen_(cfg) {
   if (props_().getProperty('lockdown') === '1') return false;    // 🚫 선생님 긴급 잠금
@@ -1406,7 +1492,7 @@ function villageState_() {
   }
   const cut = Date.now() - 90000;
   return {
-    ok: true, api: API_VERSION, open: chatOpen_(chatCfg_()), title: pubLite.title,
+    ok: true, api: API_VERSION, open: villageOpen_(chatCfg_()), title: pubLite.title,
     students: pubLite.students.map(function (s) { return { name: s.name, lv: s.lv, look: s.look }; }),
     pos: cacheGet_('v:pos', {}), inv: inv,
     emo: cacheGet_('v:emo', []).filter(function (x) { return x.ts > cut; }),
@@ -1419,11 +1505,12 @@ function villageState_() {
 const VEXP_EVERY_ = 3, VEXP_GAIN_ = 2, VEXP_MAX_ = 10;
 /* ---------------- ⏱ 횟수 제한 (학생 앱 👑 관리 → RPG → 횟수 제한) ----------------
  * 0 = 무제한 · 학생별로 따로 정하거나(per) 막을 수 있어요(block) · event 날짜는 그날 하루 전부 무제한 */
-const LIMIT_DEF_ = { hana: HANA_DAILY, act: VILLAGE_ACT_DAILY, game: null, bet: null, vexp: VEXP_MAX_, gather: 0, gatherExp: 0, gatherGap: 3, gatherRun: 20, gatherRest: 3, sell: 0, find: 0 };
+const LIMIT_DEF_ = { hana: HANA_DAILY, act: VILLAGE_ACT_DAILY, game: null, bet: null, vexp: VEXP_MAX_, gather: 60, gatherExp: 40, sellCoin: 100, vclose: '18:00', gatherGap: 3, gatherRun: 20, gatherRest: 3, sell: 0, find: 0 };
 function limitsRaw_() { try { return JSON.parse(props_().getProperty('limits') || '{}') || {}; } catch (e) { return {}; } }
 function limits_() {
   const L = limitsRaw_(), out = {};
   Object.keys(LIMIT_DEF_).forEach(function (k) { out[k] = L[k] != null && L[k] !== '' ? Number(L[k]) : LIMIT_DEF_[k]; });
+  out.vclose = L.vclose != null ? String(L.vclose) : LIMIT_DEF_.vclose;   // 🌙 마을 문 닫는 시각 ('' = 안 닫음)
   out.event = String(L.event || ''); out.per = L.per || {};
   return out;
 }
@@ -1469,13 +1556,13 @@ function marketView_(name) {
   return out;
 }
 /* 🏦 냥냥 은행: 하루 1% 이자 (100코인부터 1코인씩) · 한 번에 최대 30일치 */
-const BANK_RATE_ = 0.01;
+const BANK_RATE_ = 0.005, BANK_CAP_ = 500;   // 🏦 하루 0.5% · 이자는 500코인까지만 붙어요
 function bankOf_(name) {
   let b = {}; try { b = JSON.parse(props_().getProperty('bank:' + name) || '{}') || {}; } catch (e) {}
   b.a = Number(b.a) || 0; const today = todayStr_();
   if (!b.d) b.d = today;
   const days = Math.min(30, Math.max(0, Math.round((new Date(today + 'T00:00:00') - new Date(b.d + 'T00:00:00')) / 86400000)));
-  let gain = 0; for (let i = 0; i < days; i++) { const g = Math.floor(b.a * BANK_RATE_); b.a += g; gain += g; }
+  let gain = 0; for (let i = 0; i < days; i++) { const g = Math.floor(Math.min(b.a, BANK_CAP_) * BANK_RATE_); b.a += g; gain += g; }
   if (days) { b.d = today; props_().setProperty('bank:' + name, JSON.stringify(b)); }
   b.gain = gain; return b;
 }
@@ -1500,7 +1587,7 @@ function gqSet_(o, list) { cachePut_('gq:' + o, list); }
 function gsOf_(name) { try { return JSON.parse(props_().getProperty('gs:' + name) || 'null'); } catch (e) { return null; } }
 function studentGather_(name, body) {
   const cfg = chatCfg_(), T = isTeacherName_(name), op = body.op, ds = todayStr_();
-  if (!T && !chatOpen_(cfg)) return { ok: true, error: 'closed' };
+  if (!T && !villageOpen_(cfg)) return { ok: true, error: 'closed' };
   if (!T && CLASS_OPS_.indexOf(op) >= 0) {        // 🚨 수업 시간 · 압수된 날
     if (banOf_(name)) return { ok: true, error: 'banned' };
     const map0 = readRows_().map;
@@ -1570,11 +1657,17 @@ function studentGather_(name, body) {
       else {
         const k0 = dayCount_('ps:' + name + ':' + id); let total = 0, eaten = 0;
         for (let i = 0; i < n; i++) { const p0 = priceOf_(id, k0 + i); total += p0; if (!p0) eaten++; }
+        const scap = T ? 0 : lim_('sellCoin', name), sGot = dayCount_('sv:' + name);   // 💰 판매 코인 하루 한도
+        if (scap > 0 && total > 0 && sGot >= scap) { error = 'sellcap'; res.sellCap = scap; }
+        else {
+        const capped = scap > 0 && sGot + total >= scap ? 1 : 0;   // 한도를 넘기는 마지막 판매는 제값을 다 줘요 (그다음부터 못 팔아요)
+        if (total) dayCount_('sv:' + name, total);
         dayCount_('ps:' + name + ':' + id, n);
         b.items[id] -= n; if (!b.items[id]) delete b.items[id]; props_().setProperty('bag:' + name, JSON.stringify(b));
         dayCount_('sc:' + name, 1);
         if (!T && total) addCoin_(name, total, '판매: ' + it.name + ' ×' + (n - eaten), '판매', '', []);
-        res = { sold: { name: it.name, n: n, coins: total, eaten: eaten } };
+        res = { sold: { name: it.name, n: n, coins: total, eaten: eaten, capped: capped, cap: scap, left: scap > 0 ? Math.max(0, scap - sGot - total) : -1 } };
+        }
       }
     } else if (op === 'sellFurn') {                // 🔁 중고 장터: 안 쓰는 가구를 반값에
       const map = readRows_().map, eco = economy_(map), inv = (map.inv || {})[name] || {}, f = findFurn_(eco, String(body.item || ''));
@@ -1613,7 +1706,7 @@ function studentGather_(name, body) {
       }
     }
     const b = bagOf_(name), bk = bankOf_(name);
-    return Object.assign({ ok: true, error: error, bag: b.items, dex: b.dex, market: marketView_(name), bank: { a: bk.a, gain: bk.gain, rate: BANK_RATE_ }, wished: props_().getProperty('wish:' + name + ':' + ds) != null,
+    return Object.assign({ ok: true, error: error, bag: b.items, dex: b.dex, market: marketView_(name), bank: { a: bk.a, gain: bk.gain, rate: BANK_RATE_, cap: BANK_CAP_ }, wished: props_().getProperty('wish:' + name + ':' + ds) != null,
       banned: banOf_(name), gathered: dayCount_('gc:' + name), gatherLeft: (function () { const l = lim_('gather', name); return l < 0 ? 0 : l === 0 ? -1 : Math.max(0, l - dayCount_('gc:' + name)); })(), gap: lim_('gatherGap', name) || 3, finds: findsNow_() }, res);
   } finally { lock.releaseLock(); }
 }
@@ -1677,7 +1770,7 @@ function villageExp_(name) {
 }
 function studentVillage_(name, body) {
   const cfg = chatCfg_(), T = isTeacherName_(name);
-  if (!T && !chatOpen_(cfg)) return { ok: true, error: 'closed' };
+  if (!T && !villageOpen_(cfg)) return { ok: true, error: 'closed' };
   const lock = lightLock_(10000);
   try {
     if (body.op === 'act') {                     // 🎣 츄르 뽑기·낚시·마시멜로 같은 마을 놀이는 하루 20번

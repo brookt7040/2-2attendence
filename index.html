@@ -2576,7 +2576,7 @@ async function remoteGo(){
   finally { b.textContent = '📱 맹세하고 출석하기'; b.disabled = !$('rOathChk').checked; }
 }
 /* 🛠️ 서버(Code.gs)가 이 출석부보다 옛날 버전이면 알려 줘요 */
-const NEED_API = 65;
+const NEED_API = 66;
 /* 🐾 로딩 화면 조각: LD('🐾', '접속 중', '우리 반 정보를 불러오고 있어요') */
 function LD(icon, title, sub, cls){ return `<div class="${cls || 'ldBox'}"><div class="bp">${icon}</div><div>${title}<span class="bd"><span>.</span><span>.</span><span>.</span></span></div>${sub ? `<small>${sub}</small>` : ''}</div>`; }
 window.LD = LD;
@@ -7419,7 +7419,7 @@ function openVillage(opts){
     if (shop === 'bank'){
       const bk = B.bank || { a: 0 };
       panel.innerHTML = `<button type="button" class="px">✕</button><h3>🏦 냥냥 은행</h3>
-        <div class="god-sec" style="text-align:center;"><div style="font-size:1.4rem;">통장 <b>${bk.a}</b>🐾</div><small>하루에 ${Math.round((bk.rate || .01) * 100)}% 이자가 붙어요 · 100코인부터 1코인씩${bk.gain ? ` · 이번에 이자 +${bk.gain}🐾` : ''}</small></div>
+        <div class="god-sec" style="text-align:center;"><div style="font-size:1.4rem;">통장 <b>${bk.a}</b>🐾</div><small>하루에 ${+((bk.rate || .01) * 100).toFixed(2)}% 이자가 붙어요 · 이자는 ${bk.cap || 500}코인까지만 계산해요${bk.gain ? ` · 이번에 이자 +${bk.gain}🐾` : ''}</small></div>
         <div style="display:flex;gap:6px;margin-top:10px;"><input type="number" id="vgBankAmt" min="1" placeholder="얼마?" style="flex:1;min-width:0;font-family:inherit;font-size:1.05rem;padding:6px;border:2px solid #5B4636;border-radius:10px;">
           <button type="button" class="vg-cardgo" data-bank="dep">맡기기</button><button type="button" class="vg-cardgo" data-bank="wd" style="background:#DFF3FF;">찾기</button></div>
         <div class="hint" style="margin-top:6px;">맡긴 코인은 상점에서 못 써요. 필요할 때 찾아서 써요.</div>`;
@@ -7453,8 +7453,8 @@ function openVillage(opts){
       if (!j || !j.ok){ say('연결이 안 돼요'); return; }
       bagInfo = Object.assign(bagInfo || {}, j);
       if (j.error === 'confiscated' || j.error === 'banned'){ say(j.error === 'confiscated' ? '🚨 수업 시간이라 가방이 압수됐어요. 오늘은 채집 · 팔기를 할 수 없어요' : '🚨 오늘은 압수돼서 팔 수 없어요', 6000); closePanel(); if (opts.refresh) opts.refresh(); return; }
-      if (j.error) say({ noitem:'가방에 없어요', poor:'코인이 모자라요', limit:'오늘은 더 팔 수 없어요', blocked:'지금은 팔 수 없어요', placed:'집에 놓은 가구는 못 팔아요', bad:'서버 코드를 새로 배포해야 해요', closed:'지금은 마을 쉬는 시간이에요' }[j.error] || '하지 못했어요', 2800);
-      else if (j.sold){ if (j.sold.coins) floatGain(`+${j.sold.coins}🐾`, '#FFFFFF'); const ea = j.sold.eaten || 0; if (ea && !j.sold.coins){ say(`🐱 하나가 ${j.sold.name} ${ea}개를 냠냠 맛있게 먹었어요! (오늘 6번째부터는 하나 간식)`, 3500); emote('😋', true); } else { say(`💰 ${j.sold.name} ×${j.sold.n - ea} → +${j.sold.coins}🐾${ea ? ` · 🐱 ${ea}개는 하나가 냠냠` : ''}`, 3200); emote('💰', true); } }
+      if (j.error) say({ noitem:'가방에 없어요', poor:'코인이 모자라요', limit:'오늘은 더 팔 수 없어요', blocked:'지금은 팔 수 없어요', placed:'집에 놓은 가구는 못 팔아요', sellcap:`💰 오늘 판매로 벌 수 있는 ${j.sellCap || 100}코인을 다 벌었어요! 내일 또 팔아요 (가방은 그대로예요)`, bad:'서버 코드를 새로 배포해야 해요', closed:'지금은 마을 쉬는 시간이에요' }[j.error] || '하지 못했어요', 2800);
+      else if (j.sold){ if (j.sold.coins) floatGain(`+${j.sold.coins}🐾`, '#FFFFFF'); const ea = j.sold.eaten || 0; if (ea && !j.sold.coins){ say(`🐱 하나가 ${j.sold.name} ${ea}개를 냠냠 맛있게 먹었어요! (오늘 6번째부터는 하나 간식)`, 3500); emote('😋', true); } else { say(`💰 ${j.sold.name} ×${j.sold.n - ea} → +${j.sold.coins}🐾${ea ? ` · 🐱 ${ea}개는 하나가 냠냠` : ''}${j.sold.capped ? ` · 오늘 판매 한도(${j.sold.cap}코인) 다 찼어요!` : j.sold.left >= 0 && j.sold.left <= 30 ? ` · 오늘 ${j.sold.left}코인 더 벌 수 있어요` : ''}`, 3600); emote('💰', true); } }
       else if (bk) say(bk.dataset.bank === 'dep' ? '🏦 맡겼어요!' : '🏦 찾았어요!', 2000);
       if (opts.refresh) opts.refresh();
       renderMarket(shop);
@@ -8605,6 +8605,36 @@ async function viewStart(){
   try { const j = await viewFetch(tryCode); if (j.ok){ viewEpoch = Number(j.epoch) || 0; if (tryCode && !gateOk(tryCode)){ viewGate(); return; } viewCode = tryCode || '__none__'; viewApply(j); } else viewGate(); } catch(e){ bootDone(false); }
   setInterval(async () => { if (!viewCode || !gateOk(viewCode) && viewCode !== '__none__') return; try { const j = await viewFetch(viewCode === '__none__' ? '' : viewCode); if (j.ok) viewApply(j); else if (j.error === 'gate'){ viewCode = ''; viewGate(); } } catch(e){} }, 20000);
 }
+/* 🔧 v66: '최  희' · '최 희' → '최희' 통일 · 시험용 계정 '이하나' 지우기 (서버와 같은 규칙) */
+const NAME_FIX66 = { '최  희':'최희', '최 희':'최희' }, NAME_DROP66 = ['이하나'];
+function nameFix66(v){
+  const nn = x => { if (typeof x !== 'string') return x; if (NAME_FIX66[x]) return NAME_FIX66[x]; const m = /^([+-])(.*)$/.exec(x); return m && NAME_FIX66[m[2]] ? m[1] + NAME_FIX66[m[2]] : x; };
+  const dead = x => typeof x === 'string' && (NAME_DROP66.includes(x) || NAME_DROP66.includes(x.replace(/^[+-]/, '')));
+  if (Array.isArray(v)) return v.filter(x => !dead(x) && !(x && typeof x === 'object' && !Array.isArray(x) && (dead(x.who) || dead(x.name) || dead(x.n)))).map(nameFix66);
+  if (v && typeof v === 'object'){
+    const o = {};
+    for (const k of Object.keys(v)){
+      if (dead(k)) continue;
+      const k2 = nn(k), val = nameFix66(v[k]);
+      if (k2 in o && o[k2] && val && typeof val === 'object' && 'exp' in val){ if ((+val.exp || 0) > (+o[k2].exp || 0)) o[k2] = val; }
+      else if (!(k2 in o) || k2 === k) o[k2] = val;
+    }
+    return o;
+  }
+  return nn(v);
+}
+function fixNames66(){
+  const keys = ['students','records','bonus','looks','cleanDone','notes','statuses','level','collect'];
+  const before = JSON.stringify(keys.map(k => db[k]));
+  if (!/최 {1,2}희|이하나/.test(before)) return false;
+  keys.forEach(k => { if (db[k] !== undefined) db[k] = nameFix66(db[k]); });
+  db.students = [...new Set(db.students)];
+  if (JSON.stringify(keys.map(k => db[k])) === before) return false;
+  saveDB();
+  if (sync.url){ syncOp({ op:'config', data: configOf() }); flushSync(); }   // 서버 쪽 기록은 서버가 같은 규칙으로 바꿔요
+  try { renderGrid(); } catch(e){}
+  return true;
+}
 function init(){
   try {
     if (VIEW){
@@ -8621,6 +8651,7 @@ function init(){
       const cr = JSON.parse(localStorage.getItem('nyangStudent_v1') || sessionStorage.getItem('nyangStudent_v1') || 'null');
       if (cr && /(쌤|샘|선생님|교감|교장)$/.test(cr.name || '') && cr.pin){ setTimeout(() => { openAdminUI(); showStTab('sync'); $('syncUrlInput').value = qa; $('syncTName').value = cr.name; $('syncTPin').value = cr.pin; connectSync().then(() => { try { $('adminOverlay').style.display = 'none'; } catch(e){} }); }, 400); throw 0; } } } catch(e){}
     try { const qa = new URLSearchParams(location.search).get('api'); if (qa && !sync.url && new URLSearchParams(location.search).get('tboard') !== '1' && /^https:\/\/script\.google(usercontent)?\.com\/|^http:\/\/localhost/.test(qa)) setTimeout(() => { openAdminUI(); $('syncUrlInput').value = qa; $('syncTName').focus(); $('syncStatusText').innerHTML = '🖥 이 기기를 연결해요: <b>선생님 계정(OO쌤 + 비밀번호)</b>을 넣고 <b>🔗 연결하기</b>를 눌러 주세요.'; }, 600); } catch(e){}
+    try { fixNames66(); setInterval(() => { try { fixNames66(); } catch(e){} }, 60000); } catch(e){ console.warn('fixNames66', e); }
     if (upgradeEconomy()){ saveDB(); if (sync.url) syncOp({ op:'config', data: configOf() }); }
     if (!db.featMoved && sync.url){ const L = (db.economy && db.economy.locked) || {}, f = Object.assign({}, db.features || {}); if (L.missions) f.missions = false; if (L.shop) f.shop = false; if (db.economy && db.economy.game && db.economy.game.on === false) f.game = false; if (Object.keys(f).length) syncOp({ op:'featSet', features: f }); db.featMoved = true; saveDB(); }   // 🎛️ 예전 잠금 → 학생 앱 관리의 기능 스위치로 (한 번만)
     try { bgmInit(); } catch(e){}
