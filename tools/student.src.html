@@ -922,7 +922,7 @@ function renderPlaza(compose){
       <div class="it">${esc(x.text)}</div>
       ${x.reply ? `<div class="pl-reply">💌 <b>시내T</b> ${esc(x.reply)}</div>` : ''}
       ${T && sub === 'op' ? `<div class="pl-stset">${PL_ST.map(([k, n]) => `<button type="button" data-plstset="${x.id}" data-st="${k}" class="${(x.st || '') === k ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}
-      <div class="if">${T ? `<button type="button" class="idel" data-plreply="${x.id}">✍️ ${x.reply ? '답 고치기' : '답하기'}</button>` : ''}${x.mine || T ? `<button type="button" class="idel" data-idel="${x.id}">🗑 지우기</button>` : ''}${!x.mine && !T && !x.secret ? `<button type="button" class="idel" data-plrep="${x.id}">🚨 신고</button>` : ''}${x.secret ? '' : `<button type="button" class="like ${x.liked ? 'on' : ''}" data-ilike="${x.id}">❤️ ${x.n}</button>`}</div></div>`;
+      <div class="if">${T ? `<button type="button" class="idel" data-plreply="${x.id}">✍️ ${x.reply ? '답 고치기' : '답하기'}</button>` : ''}${T && x.reply ? `<button type="button" class="idel" data-plrdel="${x.id}">🧽 답 지우기</button>` : ''}${x.mine || T ? `<button type="button" class="idel" data-idel="${x.id}">🗑 지우기</button>` : ''}${!x.mine && !T && !x.secret ? `<button type="button" class="idel" data-plrep="${x.id}">🚨 신고</button>` : ''}${x.secret ? '' : `<button type="button" class="like ${x.liked ? 'on' : ''}" data-ilike="${x.id}">❤️ ${x.n}</button>`}</div></div>`;
   }).join('') : `<div class="empty">${sub === 'op'? '아직 의견이 없어요. 첫 의견을 올려 보자! ': '아직 글이 없어요. 첫 글을 써 보자! '}</div>`;
 }
 async function plSend(){
@@ -942,6 +942,7 @@ function plazaClick(t){
   const pss = t.closest('[data-plstset]'); if (pss){ ideaCall('ideaStatus', { id: +pss.dataset.plstset, st: pss.dataset.st }).then(j => { if (j && j.error) toast(j.error === 'auth' ? '선생님만 바꿀 수 있어요' : '서버 코드를 새로 배포해야 해요'); else if (j) toast('🏷️ 상태를 바꿨어요'); }); return true; }
   const so = t.closest('[data-plsort]'); if (so){ ideaSort = so.dataset.plsort; renderPlaza(false); return true; }
   if (t.closest('#plSend')){ plSend(); return true; }
+  const rd = t.closest('[data-plrdel]'); if (rd){ if (confirm('💌 시내T 답만 지울까요? (의견 글은 그대로예요)')) ideaCall('ideaReply', { id: +rd.dataset.plrdel, text: '' }).then(j => { if (j && !j.error) toast('🧽 답을 지웠어요'); }); return true; }
   const rp = t.closest('[data-plreply]'); if (rp){ const x = ideas.find(i => i.id === +rp.dataset.plreply); const v = prompt('💌 시내T 답 (비우면 답이 지워져요)', (x && x.reply) || ''); if (v !== null) ideaCall('ideaReply', { id: +rp.dataset.plreply, text: v.trim() }).then(j => { if (j && !j.error) toast('답을 달았어요'); }); return true; }
   const rr = t.closest('[data-plrep]'); if (rr){ const why = prompt('🚨 왜 신고하나요? (선생님만 봐요 · 장난 신고는 안 돼요)', ''); if (why !== null) ideaCall('ideaReport', { id: +rr.dataset.plrep, why: why.trim() }).then(j => { if (j) toast(j.error === 'slow' ? '조금 있다 다시 보내요 🐢' : j.error ? '보내지 못했어요' : '🚨 신고했어요. 선생님이 확인할게요'); }); return true; }
   return false;
