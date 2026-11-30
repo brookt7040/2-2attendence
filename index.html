@@ -390,6 +390,12 @@ body.view-mode .tt-all-btn{pointer-events:auto;}
 .card.t-legend::before{left:18px;bottom:52px;} .card.t-legend::after{right:20px;top:42px;animation-delay:.8s;}
 @keyframes twinkle{0%,100%{opacity:.2;transform:scale(.6)}50%{opacity:1;transform:scale(1.2)}}
 .card.t-rare{background:linear-gradient(160deg,#E3FFF3,#FFE6EF);}
+/* 👩‍🏫 선생님 카드: 보랏빛 밤하늘 + 반짝이는 별 */
+.card.t-teacher{background:linear-gradient(180deg,#3B2C7A 0%,#6A4FC8 70%,#9B7BEA 100%) !important;}
+.card.t-teacher .student-name,.card.t-teacher .time-btn,.card.t-teacher .card-meta{color:#fff !important;}
+.card.t-teacher .time-btn{text-shadow:0 1px 0 rgba(0,0,0,.25);}
+.card.t-teacher::before,.card.t-teacher::after{content:'✦';position:absolute;color:#fff;font-size:1.25rem;text-shadow:0 0 6px #C9B5FF;animation:twinkle 1.6s ease-in-out infinite;z-index:1;pointer-events:none;}
+.card.t-teacher::before{left:16px;top:58px;} .card.t-teacher::after{right:18px;bottom:64px;animation-delay:.8s;font-size:.9rem;}
 .card.t-unique{background:linear-gradient(150deg,#EFE6FF,#FFE3F0 60%,#E3F3FF);}
 .card.t-safe{background:#FFFDF6;}
 .card.t-normal{background:#FFFDF6;}
