@@ -15,13 +15,14 @@ const howDef = m => (typeof MISSION_HOW !== 'undefined' && (MISSION_HOW[m.id] ||
 const sgn = v => (v > 0 ? '+' : '') + v;
 const ops = async (list, msg) => { const j = await tCall({ ops: list }); if (!j || j.ok === false){ toast('저장하지 못했어요'); return null; } if (msg) toast(msg); return j; };
 
-RA.TABS = [['feat', '🎛️ 기능 스위치'], ['limit', '⏱ 횟수 제한'], ['creq', '✅ 신청 · 미션'], ['cgive', '🎁 지급'], ['cbal', '💰 잔액 · 기록'], ['eco', '✏️ 미션 · 상점'], ['xp', '✨ 학생 EXP']];
+RA.TABS = [['ovw', '📊 현황'], ['feat', '🎛️ 기능 스위치'], ['limit', '⏱ 횟수 제한'], ['creq', '✅ 신청 · 미션'], ['cgive', '🎁 지급'], ['cbal', '💰 잔액 · 기록'], ['eco', '✏️ 미션 · 상점'], ['xp', '✨ 학생 EXP']];
 RA.load = async function(tab){
   const D = RA.data;
   if (tab === 'feat' || tab === 'eco' || tab === 'cgive'){ const j = await tCall({ action:'ecoGet' }); D.eco = j.economy || null; D.feat = j.feat || {}; D.ecoOk = j.ok !== false && 'economy' in j; }
   if (tab === 'creq' || tab === 'cgive' || tab === 'cbal') D.coins = await tCall({ action:'coins' });
   if (tab === 'xp' || tab === 'cgive') D.xp = await tCall({ action:'expInfo' });
   if (tab === 'limit') D.lim = await tCall({ action:'limits' });
+  if (tab === 'ovw'){ D.ovw = await tCall({ action:'overview' }); if (RA.ovOne) D.ovOne = await tCall({ action:'overview', name: RA.ovOne }); }
 };
 /* ⏱ 횟수 제한: 0 = 무제한 · 빈칸 = 기본값 · 학생별 막기/한도 · 오늘 하루 이벤트(전부 무제한) */
 const LIM_ROWS = [
@@ -67,9 +68,48 @@ function limCollect(){
   return L;
 }
 async function limSave(msg){ const L = limCollect(); if (await ops([{ op:'limitSet', limits: L }], msg || '⏱ 저장했어요')) rer('limit', true); }
+/* 📊 현황표 (+ 👤 이름 누르면 자세히) */
+RA.ovSort = RA.ovSort || 'total'; RA.ovDir = RA.ovDir || -1;
+const OV_COLS = [['name', '이름'], ['lv', 'Lv · EXP'], ['expToday', '오늘 EXP'], ['expWeek', '7일 EXP'], ['wallet', '지갑'], ['bank', '은행'], ['total', '코인 합계'], ['earn', '오늘 번 코인'], ['gather', '오늘 채집'], ['vcoin', '마을 코인']];
+const OV_SRC = [['att', '출석'], ['mis', '미션'], ['eng', '영어'], ['vil', '마을'], ['game', '게임'], ['tch', '선생님'], ['etc', '기타']];
+function ovwHtml(){
+  const j = RA.data.ovw; if (!j || !j.ok || !j.list) return '<div class="empty">서버 코드를 최신(v66)으로 배포하면 보여요</div>';
+  const L = j.list.map(o => Object.assign({}, o, { total: o.wallet + o.bank, earn: Object.values(o.today).reduce((a, b) => a + b, 0) }));
+  const avg = k => L.reduce((a, o) => a + (o[k] || 0), 0) / Math.max(1, L.length), aE = avg('expToday'), aC = avg('earn');
+  const key = RA.ovSort, dir = RA.ovDir;
+  L.sort((a, b) => key === 'name' ? a.name.localeCompare(b.name) * dir : key === 'lv' ? ((a.exp - b.exp) * dir) : ((a[key] || 0) - (b[key] || 0)) * dir);
+  const sum = k => L.reduce((a, o) => a + (o[k] || 0), 0);
+  const cap = j.vcap > 0 ? j.vcap : 0;
+  const flag = o => [o.ban ? '<span class="ov-f r">🚫 압수</span>' : '', !o.present ? '<span class="ov-f g">결석·미출석</span>' : '',
+    aE > 0 && o.expToday >= Math.max(30, aE * 3) ? '<span class="ov-f r">EXP 급증</span>' : '', aC > 0 && o.earn >= Math.max(60, aC * 3) ? '<span class="ov-f r">코인 급증</span>' : '',
+    cap && o.vcoin >= cap ? '<span class="ov-f y">마을 한도</span>' : ''].join('');
+  const src = o => OV_SRC.filter(([k]) => o.today[k]).map(([k, n]) => `<span class="ov-s s-${k}">${n} ${o.today[k]}</span>`).join('') || '<span style="color:#B8A58E;">-</span>';
+  const one = RA.data.ovOne && RA.data.ovOne.one;
+  return `<div class="box ra"><div class="box-head">📊 우리 반 현황</div><div class="hint" style="margin:0 0 4px;">${esc(j.ds)} · 제목을 누르면 정렬 · 이름을 누르면 자세히</div>
+    <div class="ov-sum"><span>👥 ${L.length}명</span><span>🐾 지갑 ${sum('wallet').toLocaleString()}</span><span>🏦 은행 ${sum('bank').toLocaleString()}</span><span>오늘 번 코인 ${sum('earn').toLocaleString()} (평균 ${Math.round(aC)})</span><span>오늘 EXP 평균 ${Math.round(aE)}</span></div>
+    <div class="ov-wrap"><table class="ov"><thead><tr>${OV_COLS.map(([k, n]) => `<th data-ovs="${k}" class="${key === k ? 'on' : ''}">${n}${key === k ? (dir < 0 ? ' ▼' : ' ▲') : ''}</th>`).join('')}<th>표시</th></tr></thead><tbody>
+    ${L.map(o => `<tr class="${RA.ovOne === o.name ? 'sel' : ''}"><td><button type="button" class="ov-n" data-ovone="${esc(o.name)}">${esc(o.name)}</button></td>
+      <td>Lv.${o.lv} <small>${o.exp}</small><div class="ov-bar"><i style="width:${Math.min(100, o.pct || 0)}%"></i></div></td><td>${sgn(o.expToday)}</td><td>${o.expWeek}</td>
+      <td>${o.wallet}</td><td>${o.bank || '-'}</td><td><b>${o.total}</b></td><td>${o.earn ? '+' + o.earn : '-'}<div>${src(o)}</div></td><td>${o.gather || '-'}</td><td>${cap ? `${o.vcoin}/${cap}` : o.vcoin}</td><td>${flag(o)}</td></tr>
+      ${RA.ovOne === o.name ? `<tr class="ov-det"><td colspan="${OV_COLS.length + 1}">${one ? ovOneHtml(one) : '불러오는 중…'}</td></tr>` : ''}`).join('')}
+    </tbody></table></div>
+    <div class="hint">급증 = 반 평균의 3배 이상 · 마을 한도 = 판매 · 분수 · 줍기 · 소원 합쳐서 하루 상한까지 · EXP는 출석부에 들어간 것 + 곧 들어갈 것</div></div>`;
+}
+function ovOneHtml(o){
+  const mx = Math.max(1, ...o.daily.map(d => Math.max(d.coin, Math.abs(d.exp))));
+  return `<div class="ov-one"><div class="ov-one-h">👤 <b>${esc(o.name)}</b> · Lv.${o.lv} ${esc(o.lvName || '')} · EXP ${o.exp} · 🐾 ${o.wallet} + 🏦 ${o.bank} · 도감 ${o.dex}종 <button type="button" class="np-btn" data-ovone="">접기</button></div>
+    <div class="ov-chart">${o.daily.map(d => `<div class="ov-day"><div class="ov-bars"><i class="c" style="height:${Math.round(d.coin / mx * 60)}px" title="코인 ${d.coin}"></i><i class="e" style="height:${Math.round(Math.max(0, d.exp) / mx * 60)}px" title="EXP ${d.exp}"></i></div><small>${d.d}</small><small>🐾${d.coin} ✨${d.exp}</small></div>`).join('')}</div>
+    <div class="ov-cols">
+      <div><b>🐾 최근 7일 코인</b><div class="ov-list">${o.coins7.map(r => `<div><span>${esc(r.t)}</span><span class="${r.amt < 0 ? 'm' : 'p'}">${sgn(r.amt)}</span><span>${esc(r.why)}</span></div>`).join('') || '<div>기록이 없어요</div>'}</div></div>
+      <div><b>✨ 최근 7일 EXP</b><div class="ov-list">${o.exp7.map(r => `<div><span>${esc(r.t)}</span><span class="${r.exp < 0 ? 'm' : 'p'}">${sgn(r.exp)}</span><span>${esc(r.why)}</span></div>`).join('') || '<div>기록이 없어요</div>'}</div></div>
+      <div><b>🎒 가방</b><div class="ov-list">${o.bag.map(x => `<div><span>${esc(x.name)}</span><span>×${x.n}</span></div>`).join('') || '<div>비어 있어요</div>'}</div>
+        <b style="display:block;margin-top:8px;">🎯 고른 미션</b><div class="ov-list"><div><span>오늘</span><span>${esc(o.picks.d.join(', ') || '-')}</span></div><div><span>이번 주</span><span>${esc(o.picks.w.join(', ') || '-')}</span></div></div></div>
+    </div></div>`;
+}
 RA.html = function(tab){
   const D = RA.data, kids = tKids();
   if (tab === 'limit') return limHtml();
+  if (tab === 'ovw') return ovwHtml();
   if (tab === 'feat'){
     if (!D.ecoOk) return old();
     const f = D.feat || {};
@@ -245,6 +285,8 @@ document.addEventListener('click', async e => {
     toast(`냥코인 ${r && r.ok ? r.n : 0}줄 · EXP ${ex.length}개를 지웠어요`); rer(tab, true); return;
   }
   if (t.closest('#raEcoSave')){ ecoSave(); return; }
+  const ovs = t.closest('[data-ovs]'); if (ovs){ const k = ovs.dataset.ovs; if (RA.ovSort === k) RA.ovDir *= -1; else { RA.ovSort = k; RA.ovDir = k === 'name' ? 1 : -1; } rer(tab); return; }
+  const ovo = t.closest('[data-ovone]'); if (ovo){ const n = ovo.dataset.ovone; RA.ovOne = n && RA.ovOne !== n ? n : ''; RA.data.ovOne = null; rer(tab); if (RA.ovOne){ RA.data.ovOne = await tCall({ action:'overview', name: RA.ovOne }); rer(tab); } return; }
   const xn = t.closest('[data-rxp]'); if (xn){ RA.xpName = xn.dataset.rxp; rer(tab); return; }
   const xa = t.closest('[data-rxadd]'); if (xa){ xpGive(+xa.dataset.rxadd, '👑 선생님 조정'); return; }
   if (t.closest('#raXgo')){ const v = parseInt($('raXv').value, 10); if (!v){ toast('EXP를 적어 주세요'); return; } xpGive(v, ($('raXwhy').value || '').trim() || '👑 선생님 조정'); return; }
@@ -305,6 +347,18 @@ async function ecoSave(){
 
 const css = document.createElement('style');
 css.textContent = `
+.ra .ov-sum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;font-size:.85rem;} .ra .ov-sum span{background:#FFF6DA;border:1.5px solid #E8D9B5;border-radius:999px;padding:1px 9px;}
+.ra .ov-wrap{overflow-x:auto;} .ra table.ov{border-collapse:collapse;width:100%;font-size:.85rem;min-width:760px;}
+.ra table.ov th{background:#FFF2BF;border-bottom:2px solid #5B4636;padding:5px 4px;cursor:pointer;white-space:nowrap;position:sticky;top:0;} .ra table.ov th.on{background:#FFD84D;}
+.ra table.ov td{border-bottom:1.5px dashed #EFE3D3;padding:4px;text-align:center;vertical-align:middle;} .ra table.ov tr.sel>td{background:#FFF8E0;}
+.ra .ov-n{font:inherit;font-weight:bold;border:0;background:none;color:#5B4636;cursor:pointer;text-decoration:underline dotted;padding:0;}
+.ra .ov-bar{height:5px;background:#EFE3D3;border-radius:3px;overflow:hidden;margin-top:2px;} .ra .ov-bar i{display:block;height:100%;background:#A996FF;}
+.ra .ov-s{display:inline-block;font-size:.72rem;border-radius:6px;padding:0 4px;margin:1px;background:#F1EFE8;} .ra .ov-s.s-att{background:#EAF3DE;} .ra .ov-s.s-mis{background:#E6F1FB;} .ra .ov-s.s-vil{background:#FAEEDA;} .ra .ov-s.s-game{background:#FBEAF0;}
+.ra .ov-f{display:inline-block;font-size:.72rem;border-radius:999px;padding:0 6px;margin:1px;border:1.5px solid;} .ra .ov-f.r{background:#FCEBEB;border-color:#F09595;color:#A32D2D;} .ra .ov-f.y{background:#FAEEDA;border-color:#EF9F27;color:#633806;} .ra .ov-f.g{background:#F1EFE8;border-color:#B4B2A9;color:#5F5E5A;}
+.ra .ov-det>td{background:#FFFCF2;text-align:left;} .ra .ov-one-h{margin-bottom:6px;} .ra .ov-chart{display:flex;gap:6px;align-items:flex-end;margin:6px 0 10px;overflow-x:auto;}
+.ra .ov-day{display:flex;flex-direction:column;align-items:center;font-size:.7rem;min-width:62px;} .ra .ov-bars{display:flex;gap:3px;align-items:flex-end;height:62px;} .ra .ov-bars i{width:12px;border-radius:3px 3px 0 0;display:block;} .ra .ov-bars i.c{background:#FFC93C;} .ra .ov-bars i.e{background:#A996FF;}
+.ra .ov-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;} .ra .ov-list{max-height:220px;overflow-y:auto;font-size:.8rem;border:1.5px solid #EFE3D3;border-radius:10px;padding:4px 6px;background:#fff;}
+.ra .ov-list>div{display:flex;gap:6px;border-bottom:1px dashed #F2E9DA;padding:2px 0;} .ra .ov-list>div>span:first-child{color:#8A7563;white-space:nowrap;} .ra .ov-list .p{color:#1F8A5F;font-weight:bold;} .ra .ov-list .m{color:#C0365C;font-weight:bold;}
 .ra .ra-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1.5px dashed #EFE3D3;padding:6px 2px;flex-wrap:wrap;}
 .ra .np-btn.ok{background:#C9F0DC;} .ra .np-btn.no{background:#FFD9E0;}
 .ra-pause{display:flex;align-items:center;gap:10px;background:#FFE3E8;border:3px solid var(--ink);border-radius:16px;padding:10px 14px;margin:4px 0 10px;font-size:1.05rem;} .ra-pause input{width:22px;height:22px;}

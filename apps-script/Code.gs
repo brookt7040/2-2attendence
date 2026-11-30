@@ -121,6 +121,7 @@ function doPost(e) {
     if (body.action === 'stuCfg') return out_({ ok: true, cfg: stuCfg_(), strikes: strikes_() });
     if (body.action === 'asks') return out_({ ok: true, asks: readAsks_(function () { return true; }) });
     if (body.action === 'coins') return out_(teacherCoins_());
+    if (body.action === 'overview') return out_(overview_(body.name ? String(body.name) : ''));   // 📊 현황표 · 👤 한 명 자세히
     if (body.action === 'story') return out_(storyView_('선생님'));
     if (body.action === 'menuTr') return out_({ ok: true, list: menuTrList_() });
     if (body.action === 'sig') { const sh = sheet_(SIG_SHEET, SIG_HEADER), n = sh.getLastRow(), r = n < 2 ? null : sh.getRange(2, 1, n - 1, 3).getValues().filter(function (x) { return Number(x[0]) === Number(body.id); })[0]; return out_({ ok: true, subj: r ? String(r[1]) : '', sig: r ? String(r[2]) : '' }); }   // ✍️ 학습태도 서명 보기
@@ -2802,6 +2803,50 @@ function studentLocker_(name, body) {
     }
   } finally { lock.releaseLock(); }
   return { ok: true, error: error, locker: lockerView_(name) };
+}
+/* 📊 현황표: 학생마다 코인(지갑 · 은행) · EXP · 레벨 · 오늘 번 코인(어디서) · 오늘 채집 · 마을 코인 · 압수
+ *  name 을 주면 그 학생 최근 7일 코인 · EXP 내역 · 가방 · 미션까지 */
+function coinCat_(k) { return k === '출석' ? 'att' : (k === '미션' || k === '자동') ? 'mis' : (k === '판매' || k === '채집' || k === '우연') ? 'vil' : k === '게임' ? 'game' : k === '영어' ? 'eng' : k === '선생님' ? 'tch' : 'etc'; }
+function overview_(one) {
+  const map = readRows_().map, rows = readCoins_(), ds = todayStr_(), kids = kidNames_(map), priv = (map.pub || {}).priv || {}, P = props_();
+  const wk = []; for (let i = 6; i >= 0; i--) wk.push(Utilities.formatDate(new Date(Date.now() - i * 86400000), 'Asia/Seoul', 'yyyy-MM-dd'));
+  let q = []; try { q = JSON.parse(P.getProperty('expq') || '[]') || []; } catch (e) {}
+  const expDay = function (n, d) {   // 그날 EXP (출석 + 보너스)
+    const day = map['day:' + d] || {}, r = (day.records || {})[n]; let e = r ? Number(r.exp) || 0 : 0;
+    (day.bonus || []).forEach(function (b) { if (b.who === n) e += Number(b.exp) || 0; }); return e;
+  };
+  const vcap = lim_('vcoin', kids[0] || '');
+  const row = function (n) {
+    const o = { name: n, wallet: 0, bank: 0, today: { att: 0, mis: 0, vil: 0, game: 0, eng: 0, tch: 0, etc: 0 }, spent: 0, week: 0 };
+    rows.forEach(function (r) {
+      if (r.name !== n) return; o.wallet += r.amt; const d = String(r.t).slice(0, 10);
+      if (r.kind === '은행') return;
+      if (d === ds) { if (r.amt > 0) o.today[coinCat_(r.kind)] += r.amt; else o.spent -= r.amt; }
+      if (wk.indexOf(d) >= 0 && r.amt > 0) o.week += r.amt;
+    });
+    try { o.bank = Number((JSON.parse(P.getProperty('bank:' + n) || '{}') || {}).a) || 0; } catch (e) {}
+    const pv = priv[n] || {}; o.lv = pv.lv || 1; o.lvName = pv.lvName || ''; o.exp = pv.exp || 0; o.pct = pv.pct || 0;
+    o.expToday = expDay(n, ds) + q.filter(function (x) { return x.n === n; }).reduce(function (a, x) { return a + (Number(x.exp) || 0); }, 0);
+    o.expWeek = wk.reduce(function (a, d) { return a + expDay(n, d); }, 0);
+    o.gather = Number(P.getProperty('gc:' + n + ':' + ds) || 0); o.vcoin = Number(P.getProperty('vc:' + n + ':' + ds) || 0);
+    o.ban = !!P.getProperty('ban:' + n + ':' + ds); o.present = !!(((map['day:' + ds] || {}).records || {})[n]);
+    return o;
+  };
+  if (!one) return { ok: true, ds: ds, vcap: vcap, list: kids.map(row) };
+  const o = row(one), b = bagOf_(one);
+  o.coins7 = rows.filter(function (r) { return r.name === one && wk.indexOf(String(r.t).slice(0, 10)) >= 0; }).slice(-120).reverse().map(function (r) { return { t: String(r.t).slice(5, 16), amt: r.amt, why: r.why, kind: r.kind }; });
+  o.exp7 = [];
+  wk.slice().reverse().forEach(function (d) {
+    const day = map['day:' + d] || {}, r = (day.records || {})[one];
+    if (r && Number(r.exp)) o.exp7.push({ t: d.slice(5) + ' ' + (r.time || ''), exp: Number(r.exp), why: '출석 (' + (r.tier || r.status || '') + ')' });
+    (day.bonus || []).forEach(function (x) { if (x.who === one) o.exp7.push({ t: d.slice(5) + ' ' + (x.t || ''), exp: Number(x.exp) || 0, why: x.item || '' }); });
+  });
+  q.forEach(function (x) { if (x.n === one) o.exp7.unshift({ t: '대기', exp: Number(x.exp) || 0, why: (x.why || '') + ' (출석부에 곧 들어가요)' }); });
+  o.daily = wk.map(function (d) { let c = 0; rows.forEach(function (r) { if (r.name === one && r.amt > 0 && r.kind !== '은행' && String(r.t).slice(0, 10) === d) c += r.amt; }); return { d: d.slice(5), coin: c, exp: expDay(one, d) }; });
+  o.bag = Object.keys(b.items || {}).filter(function (k) { return b.items[k] > 0; }).map(function (k) { const it = gatherItem_(k); return { name: it ? it.name : k, n: b.items[k] }; });
+  o.dex = Object.keys(b.dex || {}).length;
+  try { const pk = picksOf_(one), ms = economy_(map).missions || []; const nm = function (id) { const m = ms.filter(function (x) { return x.id === id; })[0]; return m ? m.name : id; }; o.picks = { d: pk.d.ids.map(nm), w: pk.w.ids.map(nm) }; } catch (e) { o.picks = { d: [], w: [] }; }
+  return { ok: true, ds: ds, vcap: vcap, one: o };
 }
 function teacherCoins_() {
   try { const m0 = readRows_().map, e0 = economy_(m0), r0 = readCoins_(); kidNames_(m0).forEach(function (n) { autoSettle_(n, e0, r0, m0); }); } catch (e) {}   // 🎯 자동 미션 정산
