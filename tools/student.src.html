@@ -2291,7 +2291,7 @@ function setAsStudent(on, quiet){
 addEventListener('message', e => { if (e.origin === location.origin && (e.data || {}).nyang === 'asStudent') setAsStudent(!!e.data.on, true); });
 function tOff(quiet){ viewAsStudent = false; sessionStorage.removeItem('nyangAsStudent'); $('asStuBar').style.display = 'none'; tKey = ''; tAuthByLogin = false; localStorage.removeItem(TKEY); sessionStorage.removeItem(TKEY); document.querySelector('.tab-t').style.display = 'none'; document.documentElement.classList.remove('t-on'); if (current === 'admin') showTab('notice'); if (!quiet) toast('선생님 모드를 껐어요'); }
 /* 👑 관리 탭: 📮 소통 · 🎮 학생 앱 · 🛟 안전 (출석부·EXP·냥코인·비번·백업은 관리자 출석부 🖥) */
-const T_GROUPS = [['mis', '🎯 미션', [['creq', '✅ 신청 · 승인'], ['eco', '✏️ 미션 · 상점 편집'], ['eng', '📚 영어 문제'], ['story', '📸 시내T 스토리']]],   // 🎯 미션 칸에서만 보여요
+const T_GROUPS = [['mis', '🎯 미션', [['creq', '✅ 신청 · 승인'], ['eco', '✏️ 미션 · 상점 편집'], ['story', '📸 시내T 스토리']]],   // 🎯 미션 칸에서만 보여요
   ['rpg', '🐾 RPG', [['feat', '🎛️ 기능 스위치'], ['limit', '⏱ 횟수 제한'], ['cgive', '🎁 지급'], ['cbal', '💰 잔액 · 기록'], ['xp', '✨ 학생 EXP']]],
   ['msg', '📮 소통', [['ask', '🚨 신고·연락'], ['chat', '💬 대화']]],
   ['app', '🎮 학생 앱', [['stucfg', '⚙️ 화면 설정'], ['show', '📢 마을 게시물'], ['free', '⏰ 쉬는 시간']]],
@@ -2413,7 +2413,6 @@ function tRender(){
         ${sn.length ? sn.map(n => { const x = st[n], on = x.perm || Number(x.until) > Date.now(); return `<div class="sc-stk"><b>${esc(n)}</b><span>${x.n}회 · ${x.perm ? '⛔ 영구 정지' : on ? `🔇 ${new Date(+x.until).toTimeString().slice(0, 5)}까지` : '✅ 제한 없음'}</span>${on ? `<button type="button" class="btn btn-gray" data-stk="${esc(n)}">🔓 풀기</button>` : ''}<button type="button" class="btn btn-gray" data-stkr="${esc(n)}">🔄 0회로</button></div>`; }).join('') : '<div class="empty">아직 없어요 </div>'}</div>`;
     return;
   }
-  if (tTab === 'eng'){ box.innerHTML = '<div id="tEngBox"></div>'; mountEngAdmin($('tEngBox'), tCall, toast); return; }
   if (tTab === 'show'){
     const d = tData.today || {}, inv = (tData.coins || {}).inv || {};
     box.innerHTML = `<div class="box"><div class="box-head pink">🎊 축하 배너</div>${(d.banners || []).map(m => `<div class="t-line"><span><b>${esc(m.n)}</b> ${esc(m.text)}</span><button type="button" class="btn btn-gray" data-tdel="bannerDel" data-ts="${m.ts}">내리기</button></div>`).join('') || '<div class="empty">없어요</div>'}</div>

@@ -1426,94 +1426,6 @@ function parseEngKey(text){
   }
   return out;
 }
-function mountEngAdmin(el, tcall, toastFn){
-  const E = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
-  let imgs = [];
-  async function load(){
-    el.innerHTML = LD('🐾', '불러오는 중', '우리 반 정보를 불러오고 있어요');
-    let d = {}; try { d = await tcall({ action:'engResults' }); } catch(e){}
-    const set = d.set || {}, res = (d.results || []).sort((a, b) => b.score - a.score);
-    el.innerHTML = `
-      <div class="eng-adm">
-        <div class="ea-sec"><b>📤 오늘 문제 올리기</b>
-          <div class="ea-hint">PDF나 캡쳐 이미지(여러 장 가능)를 고르고, 정답 10개를 적어요. <b>주관식도 정답지대로 채점해요</b> (대소문자·띄어쓰기·마침표는 무시). 정답이 여러 개면 <b>/</b>로 나눠요 (예: color/colour). 학생이 억울하면 선생님을 불러 비밀번호로 통과시켜 줄 수 있어요. 칸을 비우면 그 문제는 채점하지 않아요.</div>
-          <input type="text" class="ea-title" maxlength="40" placeholder="제목 (예: 3과 단어 테스트)" value="${E(set.title || '')}">
-          <label class="ea-lab">📄 시험지 <small>(학생에게 보여요)</small><input type="file" class="ea-file" accept="image/*,application/pdf" multiple></label>
-          <label class="ea-split"><input type="checkbox" class="ea-splitchk" checked> 📎 PDF <b>마지막 쪽은 정답지</b>예요 (1쪽 문제 + 2쪽 정답지) — 학생에겐 안 보이고, <b>빨간색으로 표시된 선지·단어</b>를 찾아 정답 칸을 채워요</label>
-          <div class="ea-prev"></div>
-          <label class="ea-lab">🔑 정답지 <small>(선택 · 학생에게 안 보여요 · 읽어서 아래 칸을 채워요)</small><input type="file" class="ea-keyfile" accept="image/*,application/pdf" multiple></label>
-          <div class="ea-keymsg ea-hint"></div>
-          <div class="ea-keys">${Array.from({ length: 10 }, (_, i) => `<label>${i + 1}<input type="text" data-k="${i}" value="${E((d.answers || [])[i] || '')}" placeholder="정답"></label>`).join('')}</div>
-          <div class="ea-row"><button type="button" class="ea-up">📤 올리기</button><span class="ea-msg"></span></div>
-          ${set.urls ? `<div class="ea-hint">✅ 오늘 올린 문제: <b>${E(set.title)}</b> (${set.urls.length}장) — 다시 올리면 바뀌어요. <button type="button" class="ea-del">지우기</button></div>` : '<div class="ea-hint">아직 오늘 문제가 없어요.</div>'}
-        </div>
-        <div class="ea-sec"><b>📊 오늘 결과 (${res.length}명)</b>
-          ${res.length ? res.map(r => `<div class="ea-res"><span>${E(r.n)}</span><span>${r.score}점</span><span>${r.pass ? (r.byTeacher ? '👩‍🏫 통과' : '✅ 통과') : '⏳'}</span><span class="ea-ans">${(r.ans || []).map((a, i) => `<i class="${(r.marks || [])[i] === 1 ? 'ok' : (r.marks || [])[i] === 0 ? 'no' : 'q'}">${i + 1}.${E(a || '-')}</i>`).join(' ')}</span></div>`).join('') : '<div class="ea-hint">아직 푼 학생이 없어요</div>'}
-          <div class="ea-hint">주관식 철자가 조금 달라 틀린 경우 등, 학생이 부르면 결과지의 '👩‍🏫 선생님 확인'에 <b>관리자 비밀번호</b>를 넣어 통과시켜 주세요.</div>
-        </div>
-      </div>`;
-    el.querySelector('.ea-file').onchange = async e => {
-      const msg = el.querySelector('.ea-msg'); msg.textContent = '바꾸는 중…';
-      const files = [...e.target.files];
-      try {
-        imgs = await engFilesToImages(files, t => msg.textContent = t);
-        const onePdf = files.length === 1 && (/pdf$/i.test(files[0].type) || /\.pdf$/i.test(files[0].name));
-        if (onePdf && imgs.length >= 2 && el.querySelector('.ea-splitchk').checked){
-          imgs = imgs.slice(0, -1);
-          const km = el.querySelector('.ea-keymsg'); km.textContent = '마지막 쪽(정답지) 읽는 중…';
-          try {
-            let ans = await engRedKey(files, t => km.textContent = t, true);
-            if (ans.filter(Boolean).length < 3) ans = parseEngKey(await engKeyText(files, t => km.textContent = t, true));
-            const got = ans.filter(Boolean).length;
-            el.querySelectorAll('[data-k]').forEach((inp, i) => { if (ans[i]){ inp.value = ans[i]; inp.classList.add('ea-auto'); } });
-            km.innerHTML = got ? `✅ 마지막 쪽 정답지에서 <b>${got}개</b>를 읽었어요. <b>노란 칸을 확인</b>해 주세요.${got < 10 ? `<br>못 읽은 번호: ${ans.map((a, i) => a ? '' : i + 1).filter(Boolean).join(', ')}` : ''}` : '😿 마지막 쪽에서 정답을 찾지 못했어요. 아래 칸에 직접 적어 주세요.';
-          } catch(err){ km.textContent = '정답지 쪽을 읽지 못했어요 — 직접 적어 주세요'; }
-          msg.textContent = `시험지 ${imgs.length}장 준비됐어요 (마지막 쪽은 정답지라 학생에게 안 보여요)`;
-        } else msg.textContent = `${imgs.length}장 준비됐어요`;
-      }
-      catch(err){ imgs = []; msg.textContent = '파일을 읽지 못했어요 (PDF는 인터넷이 필요해요)'; }
-      el.querySelector('.ea-prev').innerHTML = imgs.map(u => `<img src="${u}">`).join('');
-    };
-    el.querySelector('.ea-keyfile').onchange = async e => {
-      const km = el.querySelector('.ea-keymsg'); km.textContent = '정답지 읽는 중…';
-      try {
-        let ans = await engRedKey([...e.target.files], t => km.textContent = t);
-        if (ans.filter(Boolean).length < 3) ans = parseEngKey(await engKeyText([...e.target.files], t => km.textContent = t));
-        const got = ans.filter(Boolean).length;
-        el.querySelectorAll('[data-k]').forEach((inp, i) => { if (ans[i]){ inp.value = ans[i]; inp.classList.add('ea-auto'); } });
-        km.innerHTML = got ? `✅ 정답지에서 <b>${got}개</b>를 읽었어요. <b>노란 칸을 꼭 한 번 확인</b>해 주세요. (정답지 파일은 저장하지 않아요)` : '😿 번호와 정답을 찾지 못했어요. 아래 칸에 직접 적어 주세요.';
-        if (got < 10 && got) km.innerHTML += `<br>못 읽은 번호: ${ans.map((a, i) => a ? '' : i + 1).filter(Boolean).join(', ')}`;
-      } catch(err){ km.textContent = '정답지를 읽지 못했어요 (인터넷 연결 확인) — 직접 적어 주세요'; }
-    };
-    el.querySelector('.ea-up').onclick = async () => {
-      const msg = el.querySelector('.ea-msg');
-      if (!imgs.length){ msg.textContent = '파일을 먼저 골라 주세요'; return; }
-      const answers = [...el.querySelectorAll('[data-k]')].map(i => i.value.trim());
-      msg.textContent = '올리는 중… (구글 드라이브에 저장해요)';
-      try {
-        const j = await tcall({ action:'engUpload', title: el.querySelector('.ea-title').value.trim() || '오늘의 영어', images: imgs, answers });
-        if (j && j.ok){ toastFn && toastFn('📚 영어 문제를 올렸어요!'); imgs = []; load(); } else msg.textContent = '올리지 못했어요 ' + (j && j.error || '');
-      } catch(e){ msg.textContent = '올리지 못했어요: ' + (e && e.message || e) + (/permission|권한|DriveApp|승인/i.test(String(e && e.message)) ? ' → Apps Script에서 함수 「드라이브권한확인」을 ▶ 실행해 허용한 뒤, 새 버전으로 다시 배포해 주세요' : ''); }
-    };
-    const del = el.querySelector('.ea-del');
-    if (del) del.onclick = async () => { if (!confirm('오늘 문제를 지울까요?')) return; await tcall({ ops:[{ op:'engDel' }] }); load(); };
-  }
-  if (!document.getElementById('ea-style')){
-    const st = document.createElement('style'); st.id = 'ea-style';
-    st.textContent = `.eng-adm{display:flex;flex-direction:column;gap:12px;font-size:1rem;} .ea-sec{border:2px solid #5B4636;border-radius:14px;padding:10px;background:#FFFCF3;display:flex;flex-direction:column;gap:6px;}
-      .ea-hint{font-size:.88rem;color:#8A7563;} .ea-title,.ea-keys input{font-family:inherit;font-size:1rem;padding:6px 8px;border:2px solid #5B4636;border-radius:10px;}
-      .ea-keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;} .ea-keys label{display:flex;gap:4px;align-items:center;} .ea-keys input{flex:1;min-width:0;}
-      .ea-prev{display:flex;gap:6px;overflow-x:auto;} .ea-prev img{height:120px;border:2px solid #5B4636;border-radius:8px;}
-      .ea-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;} .ea-up,.ea-del{font-family:inherit;font-size:1rem;padding:6px 14px;border:2px solid #5B4636;border-radius:12px;background:#FFD84D;cursor:pointer;}
-      .ea-del{background:#FFC9D3;font-size:.85rem;padding:2px 8px;}
-      .ea-split{font-size:.9rem;background:#FFF2BF;border-radius:10px;padding:4px 8px;} .ea-lab{display:flex;flex-direction:column;gap:2px;font-size:.95rem;} .ea-lab small{color:#8A7563;} .ea-keys input.ea-auto{background:#FFF2BF;}
-      .ea-res{display:grid;grid-template-columns:70px 50px 70px 1fr;gap:6px;border-top:1px dashed #E2CFA6;padding:4px 0;font-size:.9rem;align-items:start;}
-      .ea-ans i{font-style:normal;margin-right:4px;} .ea-ans .ok{color:#1F8A5F;} .ea-ans .no{color:#D6456E;} .ea-ans .q{color:#7A5FE0;}`;
-    document.head.appendChild(st);
-  }
-  load();
-  return { reload: load };
-}
 
 function catSprite(look, lv){ const c = document.createElement('canvas'); drawColors(c, lookColorsRaw(look, lv)); return c; }
 
@@ -2149,7 +2061,7 @@ function openVillage(opts){
     for (let i = 0; i < VW; i += 90){ ctx.fillStyle = '#DDBB8E'; ctx.fillRect(i, 330, 3, VH - 330); }
     box(360, 50, 880, 220, '#8B5A3C', 10); ctx.fillStyle = '#2F6B4F'; ctx.fillRect(374, 64, 852, 192);
     ctx.font = '34px NeoDunggeunmo, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#FFFFFF'; ctx.fillText('📚 Today\'s English', 800, 120);
-    ctx.font = '22px NeoDunggeunmo, sans-serif'; ctx.fillStyle = '#FFE066'; ctx.fillText(engSetNow && !engSetNow.none ? `${engSetNow.title} · 단어 시험도 있어요!` : '📝 단어 시험은 언제든지 볼 수 있어요', 800, 175);
+    ctx.font = '22px NeoDunggeunmo, sans-serif'; ctx.fillStyle = '#FFE066'; ctx.fillText('📝 단어 시험은 언제든지 볼 수 있어요', 800, 175);
     ctx.fillStyle = '#FFFFFF'; ctx.fillText('빈 책상에 앉으면 문제가 나와요', 800, 220);
     emoji('🌍', 200, 160, 70); emoji('🔤', 1400, 160, 60);
     const taken = new Set(Object.values(cats).filter(c => c.sc === 'eng' && c.sit).map(c => c.sit.s));
@@ -2938,7 +2850,6 @@ function openVillage(opts){
       else { c.x = 800; c.y = 900; }
       sendMove(c);
     }
-    if (scene === 'eng') loadEngSet();
     { const lots = VPLOTS.filter(q => q.map === scene); if (lots.length && opts.me && (opts.me.lv || 1) >= lots[0].lv) say(`🏗️ 빈 부지를 누르면 이사할 수 있어요 (Lv.${lots[0].lv}부터 · 다음 날 완공)`, 4000); }
     toGroup = false; updateTo();
     groupEl.style.display = 'none';
@@ -3215,17 +3126,14 @@ function openVillage(opts){
   panel.addEventListener('click', e => { const m = e.target.closest('[data-movemap]'); if (m){ closePanel(); enter(m.dataset.movemap); } });
   root.addEventListener('click', e => { if (e.target.closest('.vg-bagb')){ openBagPanel(); return; } if (e.target.closest('.vg-move')) openMovePanel(); });
   /* 📚 영어 문제 */
-  let engSetNow = null, engRes = null, engPassed = null, engPractice = false;
-  async function loadEngSet(){ try { const j = opts.call && opts.me ? await opts.call('engMine', {}) : null; if (j && j.ok){ engSetNow = j.set; engRes = j.result; } else { const r = await fetch(`${opts.api}?eng=1&t=${Date.now()}`, { redirect:'follow' }); engSetNow = await r.json(); } } catch(e){} }
   /* 📝 단어 시험: 한 문제씩 카드 + 아래 OMR 카드 (번호를 누르면 그 문제로) */
   let wt = null, engMode = null;
   const WT_LABEL = { mc_ek:'뜻을 고르세요', mc_ke:'알맞은 영단어를 고르세요', mc_bl:'빈칸에 알맞은 말을 고르세요', sa_ek:'뜻을 우리말로 쓰세요', sa_ke:'영단어를 쓰세요', sa_bl:'빈칸에 알맞은 말을 쓰세요' };
   const CIRC = ['①', '②', '③', '④'];
   function openEngMenu(){
     panel.style.display = 'block'; panel.dataset.p = 'eng';
-    const hasSet = engSetNow && !engSetNow.none;
     panel.innerHTML = `<button type="button" class="px">✕</button><h3>📚 냥글리시 영어 학원</h3>
-      <div class="wt-menu">${hasSet ? `<button type="button" class="vg-cardgo" data-engmode="set">📄 오늘의 문제<br><small>${escV(engSetNow.title || '선생님이 올린 문제')}</small></button>` : ''}
+      <div class="wt-menu">
         <button type="button" class="vg-cardgo" data-engmode="word">📝 단어 시험<br><small>중2 New Words · 랜덤 10문제 · 100점</small></button></div>
       <div class="hint" style="text-align:center;">80점 이상이면 통과! 통과 보상(EXP · 냥코인)은 하루에 한 번이에요.</div>`;
   }
@@ -3265,7 +3173,7 @@ function openVillage(opts){
   panel.addEventListener('click', async e => {
     if (panel.dataset.p !== 'eng') return;
     const t = e.target;
-    { const m = t.closest('[data-engmode]'); if (m){ engMode = m.dataset.engmode; if (engMode === 'set') openEngPanel(true); else wtStartScreen(); return; } }
+    { const m = t.closest('[data-engmode]'); if (m){ engMode = m.dataset.engmode; wtStartScreen(); return; } }
     if (t.closest('[data-wt-start]') || t.closest('[data-wt-retry]')){
       if (!opts.call || opts.viewOnly || !opts.me){ say('학생 앱에서 로그인하고 풀 수 있어요'); return; }
       const lesson = Number(($q('#wtLesson') || {}).value || (wt && wt.lesson) || 0);
@@ -3289,43 +3197,7 @@ function openVillage(opts){
       wtResult(j); if (j.pass){ emote('🎉', true); if (j.rewarded){ say('📚 단어 시험 통과! EXP와 냥코인을 받았어요', 3500); if (opts.refresh) opts.refresh(); } }
     }
   });
-  function openEngPanel(fromMenu){
-    panel.style.display = 'block'; panel.dataset.p = 'eng';
-    if (!fromMenu) return openEngMenu();
-    if (!engSetNow || engSetNow.none){ panel.innerHTML = '<button type="button" class="px">✕</button><h3>📚 오늘의 영어</h3><div class="hint" style="text-align:center;">아직 오늘 문제가 없어요. 선생님이 올리면 풀 수 있어요! </div>'; return; }
-    if (engRes) return engResult();
-    const draft = (openEngPanel.draft = openEngPanel.draft || []);
-    panel.innerHTML = `<button type="button" class="px">✕</button><h3>📚 ${escV(engSetNow.title)}${engPractice ? ' · ✏️ 연습' : ''}</h3>${engPractice ? '<div class="hint" style="text-align:center;color:#C0365C;">이미 통과했어요! 연습으로 다시 풀어요 (EXP·냥코인은 없어요)</div>' : ''}
-      <div class="eng-imgs">${(engSetNow.urls || []).map(u => `<img src="${escV(u)}" alt="문제" loading="lazy">`).join('')}</div>
-      <div class="eng-ans">${Array.from({ length: 10 }, (_, i) => `<label><b>${i + 1}</b><input type="text" data-eng="${i}" value="${escV(draft[i] || '')}" placeholder="정답"></label>`).join('')}</div>
-      <div class="hint">객관식은 번호(①→1)만, 주관식은 철자만 맞으면 돼요 (대소문자·띄어쓰기·마침표 상관없어요).</div>
-      <div style="text-align:center;margin-top:8px;"><button type="button" class="vg-cardgo" id="engSubmit">📝 제출하기</button></div>`;
-  }
-  function engResult(){
-    const r = engRes, subj = r.marks.filter(m => m === null).length;
-    panel.innerHTML = `<button type="button" class="px">✕</button><h3>📝 ${r.practice ? '연습 결과지' : '결과지'}</h3>
-      <div class="eng-score ${r.pass ? 'pass' : ''}">${r.score}점 ${r.pass ? (r.byTeacher ? '· 👩‍🏫 선생님 통과! 🎉' : '· 통과! 🎉') : '· 아직 통과 전'}</div>
-      <div class="eng-marks">${r.marks.map((m, i) => `<span class="${m === 1 ? 'ok' : m === 0 ? 'no' : 'q'}">${i + 1}. ${escV(r.ans[i] || '-')} ${m === 1 ? '⭕' : m === 0 ? '❌' : '❓'}</span>`).join('')}</div>
-      ${subj ? `<div class="hint">주관식 ${subj}개는 선생님이 확인해요.</div>` : ''}
-      ${r.practice ? `<div class="hint" style="text-align:center;">연습 결과예요 (EXP·냥코인 없음)</div><div style="display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap;"><button type="button" class="vg-cardgo" id="engPractice">✏️ 다시 풀기</button><button type="button" class="vg-cardgo" id="engMine" style="background:#C9F0D8;">📝 내 통과 결과</button></div>`
-        : r.pass ? `<div class="hint" style="text-align:center;">통과 보상 (EXP · 냥코인)을 받았어요!</div><div style="text-align:center;margin-top:8px;"><button type="button" class="vg-cardgo" id="engPractice">✏️ 다시 풀기 (연습 · 보상 없음)</button></div>` : `<div style="display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap;"><button type="button" class="vg-cardgo" id="engRetry">✏️ 다시 풀기</button><button type="button" class="vg-cardgo" id="engTeacher" style="background:#FFB3CF;">👩‍🏫 선생님 확인</button></div>
-        <div class="hint" style="text-align:center;">주관식 답이 맞는 것 같은데 가 나왔나요? 선생님을 불러 결과지를 보여 드려요. 선생님이 비밀번호를 넣으면 통과돼요.</div>`}`;
-  }
-  panel.addEventListener('click', async e => {
-    if (e.target.closest('#engSubmit')){
-      const ans = [...panel.querySelectorAll('[data-eng]')].map(i => i.value.trim()); openEngPanel.draft = ans;
-      if (ans.filter(Boolean).length < 10 && !confirm('빈 칸이 있어요. 그래도 제출할까요?')) return;
-      try { const j = await opts.call('engSubmit', { answers: ans, practice: engPractice }); if (j && j.result){ engRes = j.result; engResult(); if (engRes.practice){ say(`✏️ 연습 ${engRes.score}점!`, 2500); return; } if (engRes.pass){ emote('🎉'); say('📚 통과! EXP와 냥코인을 받았어요', 3500); opts.refresh && opts.refresh(); } } else say(j && j.error === 'none' ? '오늘 문제가 없어요' : '제출하지 못했어요'); } catch(err){ say('연결이 안 돼요'); }
-      return;
-    }
-    if (e.target.closest('#engRetry')){ engRes = null; openEngPanel(true); return; }
-    if (e.target.closest('#engPractice')){ if (!engRes.practice) engPassed = engRes; engPractice = true; engRes = null; openEngPanel.draft = []; openEngPanel(true); return; }
-    if (e.target.closest('#engMine')){ engPractice = false; engRes = engPassed; engResult(); return; }
-    if (e.target.closest('#engTeacher')){
-      const pin = prompt('👩‍🏫 선생님 비밀번호 (관리자 비밀번호)'); if (!pin) return;
-      try { const j = await opts.call('engPass', { pin }); if (j && j.error) say(j.error === 'pin' ? '비밀번호가 달라요' : '다시 해 주세요'); else if (j && j.result){ engRes = j.result; engResult(); emote('🎉'); } } catch(err){ say('연결이 안 돼요'); }
-    }
-  });
+  function openEngPanel(){ panel.style.display = 'block'; panel.dataset.p = 'eng'; openEngMenu(); }
 
   /* ---------- 🐱 하나와 놀기 패널 ---------- */
   function closePanel(){ panel.style.display = 'none'; panel.innerHTML = ''; }
@@ -5192,7 +5064,7 @@ function setAsStudent(on, quiet){
 addEventListener('message', e => { if (e.origin === location.origin && (e.data || {}).nyang === 'asStudent') setAsStudent(!!e.data.on, true); });
 function tOff(quiet){ viewAsStudent = false; sessionStorage.removeItem('nyangAsStudent'); $('asStuBar').style.display = 'none'; tKey = ''; tAuthByLogin = false; localStorage.removeItem(TKEY); sessionStorage.removeItem(TKEY); document.querySelector('.tab-t').style.display = 'none'; document.documentElement.classList.remove('t-on'); if (current === 'admin') showTab('notice'); if (!quiet) toast('선생님 모드를 껐어요'); }
 /* 👑 관리 탭: 📮 소통 · 🎮 학생 앱 · 🛟 안전 (출석부·EXP·냥코인·비번·백업은 관리자 출석부 🖥) */
-const T_GROUPS = [['mis', '🎯 미션', [['creq', '✅ 신청 · 승인'], ['eco', '✏️ 미션 · 상점 편집'], ['eng', '📚 영어 문제'], ['story', '📸 시내T 스토리']]],   // 🎯 미션 칸에서만 보여요
+const T_GROUPS = [['mis', '🎯 미션', [['creq', '✅ 신청 · 승인'], ['eco', '✏️ 미션 · 상점 편집'], ['story', '📸 시내T 스토리']]],   // 🎯 미션 칸에서만 보여요
   ['rpg', '🐾 RPG', [['feat', '🎛️ 기능 스위치'], ['limit', '⏱ 횟수 제한'], ['cgive', '🎁 지급'], ['cbal', '💰 잔액 · 기록'], ['xp', '✨ 학생 EXP']]],
   ['msg', '📮 소통', [['ask', '🚨 신고·연락'], ['chat', '💬 대화']]],
   ['app', '🎮 학생 앱', [['stucfg', '⚙️ 화면 설정'], ['show', '📢 마을 게시물'], ['free', '⏰ 쉬는 시간']]],
@@ -5314,7 +5186,6 @@ function tRender(){
         ${sn.length ? sn.map(n => { const x = st[n], on = x.perm || Number(x.until) > Date.now(); return `<div class="sc-stk"><b>${esc(n)}</b><span>${x.n}회 · ${x.perm ? '⛔ 영구 정지' : on ? `🔇 ${new Date(+x.until).toTimeString().slice(0, 5)}까지` : '✅ 제한 없음'}</span>${on ? `<button type="button" class="btn btn-gray" data-stk="${esc(n)}">🔓 풀기</button>` : ''}<button type="button" class="btn btn-gray" data-stkr="${esc(n)}">🔄 0회로</button></div>`; }).join('') : '<div class="empty">아직 없어요 </div>'}</div>`;
     return;
   }
-  if (tTab === 'eng'){ box.innerHTML = '<div id="tEngBox"></div>'; mountEngAdmin($('tEngBox'), tCall, toast); return; }
   if (tTab === 'show'){
     const d = tData.today || {}, inv = (tData.coins || {}).inv || {};
     box.innerHTML = `<div class="box"><div class="box-head pink">🎊 축하 배너</div>${(d.banners || []).map(m => `<div class="t-line"><span><b>${esc(m.n)}</b> ${esc(m.text)}</span><button type="button" class="btn btn-gray" data-tdel="bannerDel" data-ts="${m.ts}">내리기</button></div>`).join('') || '<div class="empty">없어요</div>'}</div>

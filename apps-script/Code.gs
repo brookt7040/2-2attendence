@@ -124,8 +124,6 @@ function doPost(e) {
     if (body.action === 'story') return out_(storyView_('선생님'));
     if (body.action === 'menuTr') return out_({ ok: true, list: menuTrList_() });
     if (body.action === 'sig') { const sh = sheet_(SIG_SHEET, SIG_HEADER), n = sh.getLastRow(), r = n < 2 ? null : sh.getRange(2, 1, n - 1, 3).getValues().filter(function (x) { return Number(x[0]) === Number(body.id); })[0]; return out_({ ok: true, subj: r ? String(r[1]) : '', sig: r ? String(r[2]) : '' }); }   // ✍️ 학습태도 서명 보기
-    if (body.action === 'engUpload') return out_(engUpload_(body));
-    if (body.action === 'engResults') return out_(engResults_());
     if (body.action === 'backup') return out_(backupAll_());
     if (body.action === 'ecoGet') { const mp = readRows_().map; return out_({ ok: true, economy: (mp.config && mp.config.economy) || null, feat: feat_() }); }
     if (body.action === 'limits') { const mp = readRows_().map; let bl = []; try { bl = JSON.parse(props_().getProperty('banlog:' + todayStr_()) || '[]'); } catch (e) {} return out_({ ok: true, limits: limitsRaw_(), def: LIMIT_DEF_, game: (economy_(mp).game) || {}, stats: gatherStats_(mp), today: todayStr_(), banlog: bl, periods: classPeriods_(mp) }); }
@@ -369,7 +367,6 @@ function publicGet_(p) {
   if (p.card) return cardOf_(String(p.card));
   if (p.board) { if (p.cid) touchAnon_(p.cid); return boardOf_(String(p.gate || '')); }
   if (p.guide) { const sc = stuCfg_(); return { ok: true, api: API_VERSION, ver: String(sc.guideVer || ''), notes: String(sc.guideNotes || ''), sleep: sleepCfg_(), reload: reloadInfo_(), now: Date.now() }; }   // 📖 안내 사이트 버전·업데이트 내역
-  if (p.eng) return engPublic_();
   const v = version_();
   const res = { ok: true, api: API_VERSION, now: Date.now(), v: v, notices: readNotices_(), closing: readList_(CLOSING_SHEET, CLOSING_HEADER), urgent: readList_(URGENT_SHEET, URGENT_HEADER) };
   if (p.since === undefined || Number(p.since) !== v) {
@@ -600,7 +597,6 @@ function handlePost_(body, auth) {
         case 'chatReset': archiveSheet_(CHAT_SHEET, CHAT_HEADER); cacheDrop_(['v:chat']); break;
         case 'askReset': archiveSheet_(ASK_SHEET, ASK_HEADER); break;
         case 'lockdown': props_().setProperty('lockdown', o.on ? '1' : '0'); if (o.on) props_().setProperty('free', '{}'); break;
-        case 'engDel': props_().deleteProperty('eng:' + String(o.ds || todayStr_())); break;
         case 'remoteAck': {                    // 출석부가 원격 출석을 기록했어요
           const ids = (o.ids || []).map(String);
           props_().setProperty('remote', JSON.stringify(remoteList_().map(function (x) { if (ids.indexOf(x.n + ':' + x.ts) >= 0) x.done = true; return x; })));
@@ -760,7 +756,7 @@ function featOff_(k, f) { f = f || feat_(); return !!f.pause || f[k] === false; 
 const FEAT_OPS_ = { buy: ['coin', 'shop'], buyFurn: ['coin', 'shop'], equipHouse: ['coin', 'shop'], game: ['coin', 'game'], missionPick: ['coin', 'missions'], missionReq: ['coin', 'missions'], missionCancel: ['coin', 'missions'], gather: ['village'], gqueue: ['village'], sell: ['village'], sellFurn: ['village', 'shop'], bank: ['coin'], wish: ['village'], find: ['village'],
   move: ['village'], emote: ['village'], act: ['village'], vnews: ['village'], roomSave: ['village'], relocate: ['village'], hallMute: ['village'], cmHi: ['village'],
   hana: ['village', 'hana'], hanaDress: ['village', 'hana'], chatSend: ['chat'], ideaSend: ['plaza'], ideaLike: ['plaza'], ideaReport: ['plaza'],
-  padGet: ['pad'], padSet: ['pad'], padReset: ['pad'], storyAns: ['story'], menuTr: ['menuTr'], engSubmit: ['eng'], engPass: ['eng'], wordStart: ['eng'], wordSubmit: ['eng'] };
+  padGet: ['pad'], padSet: ['pad'], padReset: ['pad'], storyAns: ['story'], menuTr: ['menuTr'], wordStart: ['eng'], wordSubmit: ['eng'] };
 function featGate_(name, op) {
   if (isTeacherName_(name)) return '';
   const f = feat_(); let keys = FEAT_OPS_[op] || [];
@@ -947,7 +943,6 @@ function handleStudentCore_(body) {
   if (body.op === 'hana' || body.op === 'hanaDress') return studentHana_(name, body);
   if (['coins', 'buy', 'equipHouse', 'missionReq', 'missionPick', 'missionCancel', 'game', 'buyFurn', 'roomSave', 'relocate'].indexOf(body.op) >= 0) return studentCoins_(name, body);
   if (body.op === 'profile') return studentProfile_(name, body);
-  if (body.op === 'engSubmit' || body.op === 'engPass' || body.op === 'engMine') return studentEng_(name, body);
   if (body.op === 'wordStart' || body.op === 'wordSubmit') return studentWord_(name, body);
   if (['checkin', 'look', 'ack', 'status'].indexOf(body.op) < 0) {
     const v = version_(), ds0 = todayStr_(), sk = 'me:' + v + ':' + ds0;
@@ -2170,74 +2165,13 @@ function 드라이브권한확인() {
   const it = DriveApp.getFoldersByName('냥냥 영어 문제'), folder = it.hasNext() ? it.next() : DriveApp.createFolder('냥냥 영어 문제');
   Logger.log('✅ 드라이브 권한 OK · 폴더: ' + folder.getName());
 }
-function engKey_(ds) { return 'eng:' + (ds || todayStr_()); }
-function engSet_(ds) { try { return JSON.parse(props_().getProperty(engKey_(ds)) || 'null'); } catch (e) { return null; } }
 function normAns_(v) {
   return String(v == null ? '' : v).toLowerCase().replace(/[①-⑩]/g, function (c) { return String('①②③④⑤⑥⑦⑧⑨⑩'.indexOf(c) + 1); })
     .replace(/[\s.,!?'"`~()\[\]{}·]/g, '');
 }
-function engUpload_(body) {
-  const images = (body.images || []).slice(0, 12), answers = (body.answers || []).slice(0, 10).map(function (a) { return String(a || '').trim(); });
-  if (!images.length) return { ok: false, error: 'noimg' };
-  const it = DriveApp.getFoldersByName('냥냥 영어 문제'), folder = it.hasNext() ? it.next() : DriveApp.createFolder('냥냥 영어 문제');
-  const ds = String(body.ds || todayStr_()), urls = [];
-  images.forEach(function (d, i) {
-    const m = String(d).match(/^data:(image\/\w+);base64,(.+)$/); if (!m) return;
-    const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], ds + '_' + (i + 1) + '.' + m[1].split('/')[1]);
-    const f = folder.createFile(blob);
-    f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    urls.push('https://drive.google.com/thumbnail?id=' + f.getId() + '&sz=w2000');
-  });
-  const set = { ds: ds, title: String(body.title || '오늘의 영어').slice(0, 40), urls: urls, answers: answers, n: 10, at: Date.now() };
-  props_().setProperty(engKey_(ds), JSON.stringify(set)); bump_();
-  return { ok: true, set: engPublicOf_(set) };
-}
-function engPublicOf_(set) {
-  if (!set) return { ok: true, none: true };
-  const subj = []; for (let i = 0; i < 10; i++) subj.push(!(set.answers || [])[i]);
-  return { ok: true, ds: set.ds, title: set.title, urls: set.urls, n: set.n || 10, subj: subj };
-}
-function engPublic_() { return engPublicOf_(engSet_()); }
-function engResultKey_(name) { return 'engr:' + todayStr_() + ':' + name; }
 function engReward_(name, map) {
   const eco = economy_(map), r = eco.engReward || { coins: 25, exp: 25 };
   if (addCoin_(name, r.coins, '영어 학원 통과', '영어', 'eng:' + todayStr_() + ':' + name)) expQueue_(name, r.exp, '📚 영어 학원 통과');
-}
-function studentEng_(name, body) {
-  const lock = body.op === 'engMine' ? NOLOCK_ : lightLock_(10000);
-  try {
-    const set = engSet_(), k = engResultKey_(name);
-    let res = null; try { res = JSON.parse(props_().getProperty(k) || 'null'); } catch (e) {}
-    if (body.op === 'engMine') return { ok: true, result: res, set: engPublicOf_(set) };
-    if (!set) return { ok: true, error: 'none' };
-    if (body.op === 'engSubmit') {
-      const practice = !!(res && res.pass);       // 통과한 뒤 다시 풀기 = 연습 (저장·보상 없음)
-      if (practice && !body.practice) return { ok: true, result: res };
-      const ans = (body.answers || []).slice(0, 10).map(function (a) { return String(a || '').slice(0, 60); });
-      const marks = [];
-      for (let i = 0; i < 10; i++) {
-        const key = (set.answers || [])[i];
-        if (!key) { marks.push(null); continue; }              // 주관식 → 선생님 확인
-        const keys = String(key).split('/').map(normAns_);   // 정답이 여러 개면 / 로 나눠요
-        marks.push(keys.indexOf(normAns_(ans[i])) >= 0 ? 1 : 0);
-      }
-      const score = marks.reduce(function (s, m) { return s + (m === 1 ? 10 : 0); }, 0);
-      if (practice) return { ok: true, result: { ans: ans, marks: marks, score: score, pass: score >= 80, practice: true } };
-      res = { ans: ans, marks: marks, score: score, pass: score >= 80, tries: ((res && res.tries) || 0) + 1, at: Date.now() };
-      props_().setProperty(k, JSON.stringify(res));
-      if (res.pass) { const m1 = readRows_().map; engReward_(name, m1); addNews_(name, 'eng'); try { autoSettle_(name, economy_(m1), readCoins_(), m1); } catch (e) {} }
-      return { ok: true, result: res };
-    }
-    if (body.op === 'engPass') {                // 👩‍🏫 선생님 통과 (관리자 비밀번호)
-      const map = readRows_().map, pin = String(((map.config || {}).adminPin) || '');
-      if (!res) return { ok: true, error: 'nores' };
-      if (!pin || String(body.pin || '') !== pin) return { ok: true, error: 'pin' };
-      res.pass = true; res.byTeacher = true; props_().setProperty(k, JSON.stringify(res));
-      engReward_(name, map);
-      return { ok: true, result: res };
-    }
-    return { ok: true, result: res };
-  } finally { lock.releaseLock(); }
 }
 /* ---------------- 📝 냥글리시 단어 시험 (중2 교과서 New Words · 학생마다 랜덤 10문제 · 100점) ----------------
  * [단어, 뜻, 예문, 예문 해석, 단원, 예문 속 모양(빈칸용)] */
@@ -2277,7 +2211,7 @@ function studentWord_(name, body) {
     if (body.op === 'wordStart') {
       const lesson = Math.max(0, Math.min(8, Math.floor(Number(body.lesson) || 0))), t = wtMake_(lesson);
       props_().setProperty('wt:' + name, JSON.stringify({ keys: t.keys, ts: Date.now(), lesson: t.lesson }));
-      return { ok: true, qs: t.qs, lesson: t.lesson, passed: props_().getProperty('wtp:' + todayStr_() + ':' + name) === '1' };
+      return { ok: true, qs: t.qs, lesson: t.lesson, passed: !!props_().getProperty('wtp:' + todayStr_() + ':' + name) };
     }
     let st = null; try { st = JSON.parse(props_().getProperty('wt:' + name) || 'null'); } catch (e) {}
     if (!st) return { ok: true, error: 'nostart' };
@@ -2286,18 +2220,13 @@ function studentWord_(name, body) {
     const correct = st.keys.map(function (k) { const w = WORDS_[k.id]; return k.i != null ? (k.i + 1) : k.mean != null ? w[1] : k.word; });
     const review = st.keys.map(function (k, i) { if (marks[i]) return null; const w = WORDS_[k.id]; return { w: w[0], k: w[1], ex: w[2], exk: w[3] }; }).filter(Boolean);
     props_().deleteProperty('wt:' + name);
-    const pk = 'wtp:' + todayStr_() + ':' + name, already = props_().getProperty(pk) === '1';
+    const pk = 'wtp:' + todayStr_() + ':' + name, already = !!props_().getProperty(pk);
     let rewarded = false;
-    if (pass && !already) { props_().setProperty(pk, '1'); const m1 = readRows_().map; engReward_(name, m1); addNews_(name, 'eng'); rewarded = true; }
+    if (pass && !already) { props_().setProperty(pk, String(Date.now())); const m1 = readRows_().map; engReward_(name, m1); addNews_(name, 'eng'); rewarded = true; }
     const rk = 'wtr:' + todayStr_() + ':' + name; let rr = {}; try { rr = JSON.parse(props_().getProperty(rk) || '{}'); } catch (e) {}
     rr.tries = (rr.tries || 0) + 1; rr.best = Math.max(rr.best || 0, score); rr.last = score; props_().setProperty(rk, JSON.stringify(rr));
     return { ok: true, score: score, pass: pass, marks: marks, correct: correct, review: review, rewarded: rewarded, already: already };
   } finally { lock.releaseLock(); }
-}
-function engResults_() {
-  const all = props_().getProperties(), pre = 'engr:' + todayStr_() + ':', out = [];
-  Object.keys(all).forEach(function (k) { if (k.indexOf(pre) === 0) { try { const r = JSON.parse(all[k]); out.push({ n: k.slice(pre.length), score: r.score, pass: r.pass, byTeacher: !!r.byTeacher, tries: r.tries, ans: r.ans, marks: r.marks }); } catch (e) {} } });
-  return { ok: true, set: engPublicOf_(engSet_()), answers: (engSet_() || {}).answers || [], results: out };
 }
 
 /* ---------------- 🛟 안전: 보관(백업) 후 비우기 · 전체 백업 ---------------- */
@@ -2538,7 +2467,7 @@ function autoSettle_(name, eco, rows, map) {
       const at = (sl.at || {})[id] || 0, atDs = at ? kstDs_(at) : '0000';
       try {
         if (m.flow === 'appon') { const r = firstTouch_(map, today); if (r && r.name === name && (!at || kstHM_(at) <= String(r.time || '99:99'))) pay(m); }
-        else if (m.flow === 'eng') { const r = JSON.parse(props_().getProperty(engResultKey_(name)) || 'null'); if (r && r.pass && (!at || !r.at || r.at >= at - 60000)) pay(m); }
+        else if (m.flow === 'eng') { const wp = Number(props_().getProperty('wtp:' + today + ':' + name) || 0); if (wp && (!at || wp === 1 || wp >= at - 60000)) pay(m); }   // 📝 단어 시험 80점 통과
         else if (m.flow === 'story') { const st = storyNow_(); if (st && storyAnsOf_(st.id, name) && (!at || st.at >= at - 86400000)) pay(m); }
         else if (m.flow === 'menu') { const days = weekDates_(sl.k), n = menuDays_(name).filter(function (d) { return days.indexOf(d) >= 0 && d >= atDs; }).length; if (n >= 2) pay(m, '(' + n + '일)'); }
         else if (m.flow === 'diary' || m.flow === 'cafe') {
