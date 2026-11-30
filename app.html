@@ -61,8 +61,9 @@ html,body{height:100%;background:#FFF8E7;overflow:hidden;font-family:'NeoDunggeu
 @media (max-width:480px){ .cchip .faces{display:none;} .cchip{margin-left:4px;padding:4px 7px !important;} #chatPop{right:6px;left:6px;width:auto;top:56px;height:calc(100vh - 64px);} .bar > button[data-t]{font-size:.8rem !important;padding:6px 1px !important;} .bar .inst,.bar .sub{font-size:.8rem;padding:5px 7px;} .bar .side{margin-left:4px;padding-left:6px;gap:4px;} .bar .logo span{display:none;} .bar button{font-size:.92rem;padding:6px 2px;} }
 </style></head><body>
 <div class="bar"><div class="logo"><img src="icons/favicon-64.png" alt=""><span>2-2😻</span></div>
-  <button type="button" data-t="notice"><span class="em">📢 </span><span class="tl">공지사항</span><span class="ts">공지</span></button><button type="button" data-t="board"><span class="em">📋 </span>출석부</button><button type="button" data-t="comm"><span class="em">🎪 </span><span class="tl">커뮤니티</span><span class="ts">광장</span></button><button type="button" data-t="mis"><span class="em">🎯 </span>미션</button><span class="sp"></span><button type="button" id="tChip" class="cchip tchip" title="시내T 메시지" hidden>👑<span class="tl"> 시내T</span><span class="cdot" id="tDot">1</span></button><button type="button" data-t="me" id="labBtn" class="cchip lab" title="실험실 (내 수첩)" aria-label="실험실"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="display:block"><path d="M9 2.5h6M10 2.5v6.2L4.6 18.4A2 2 0 0 0 6.4 21.5h11.2a2 2 0 0 0 1.8-3.1L14 8.7V2.5" fill="#fff" stroke="#5B4636" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><path d="M7.2 14.5h9.6l2 3.7a1.2 1.2 0 0 1-1.1 1.8H6.3a1.2 1.2 0 0 1-1.1-1.8z" fill="#B388FF"/><circle cx="10.5" cy="17" r="1" fill="#fff"/><circle cx="13.6" cy="15.9" r=".7" fill="#fff"/></svg></button><button type="button" id="chatChip" class="cchip" title="우리 반 대화">💬<span class="faces" id="chatFaces"></span><span class="cdot" id="chatDot" hidden></span></button><span class="side"><button type="button" id="sndBtn" class="sub snd" title="소리 (수업 중에는 저절로 꺼져요)">🔊<span class="snd-b" hidden>수업</span></button><button type="button" id="reloadBtn" class="sub rl" title="지금 보는 화면 새로고침">🔄</button><button type="button" data-t="guide" class="sub" title="안내">📖</button><button type="button" id="instBtn" class="inst" title="설치">📲<span class="tl"> 설치</span></button></span></div>
+  <button type="button" data-t="notice"><span class="em">📢 </span><span class="tl">공지사항</span><span class="ts">공지</span></button><button type="button" data-t="board"><span class="em">📋 </span>출석부</button><button type="button" data-t="comm"><span class="em">🎪 </span><span class="tl">커뮤니티</span><span class="ts">광장</span></button><button type="button" data-t="mis"><span class="em">🎯 </span>미션</button><span class="sp"></span><button type="button" id="tChip" class="cchip tchip" title="시내T 메시지" hidden>👑<span class="tl"> 시내T</span><span class="cdot" id="tDot">1</span></button><button type="button" data-t="me" id="labBtn" class="cchip lab" title="실험실 (내 수첩)" aria-label="실험실"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="display:block"><path d="M9 2.5h6M10 2.5v6.2L4.6 18.4A2 2 0 0 0 6.4 21.5h11.2a2 2 0 0 0 1.8-3.1L14 8.7V2.5" fill="#fff" stroke="#5B4636" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><path d="M7.2 14.5h9.6l2 3.7a1.2 1.2 0 0 1-1.1 1.8H6.3a1.2 1.2 0 0 1-1.1-1.8z" fill="#B388FF"/><circle cx="10.5" cy="17" r="1" fill="#fff"/><circle cx="13.6" cy="15.9" r=".7" fill="#fff"/></svg></button><button type="button" id="chatChip" class="cchip" title="우리 반 대화">💬<span class="faces" id="chatFaces"></span><span class="cdot" id="chatDot" hidden></span></button><span class="side"><button type="button" id="asStuAll" class="sub" title="👀 모든 칸을 학생 화면으로 보기" hidden>👀</button><button type="button" id="sndBtn" class="sub snd" title="소리 (수업 중에는 저절로 꺼져요)">🔊<span class="snd-b" hidden>수업</span></button><button type="button" id="reloadBtn" class="sub rl" title="지금 보는 화면 새로고침">🔄</button><button type="button" data-t="guide" class="sub" title="안내">📖</button><button type="button" id="instBtn" class="inst" title="설치">📲<span class="tl"> 설치</span></button></span></div>
 <div id="iosOv"><div class="io-box"><button type="button" class="io-x" id="iosX">✕</button><h3>🍎 아이폰 · 아이패드는 직접 추가해요</h3><ol class="io-ol"><li><b>사파리</b>로 이 페이지를 열어요 (다른 앱 안이면 사파리로 열기)</li><li>아래쪽(아이패드는 위쪽) <b>공유 버튼 <svg class="ios-share" viewBox="0 0 24 24" aria-label="공유"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="#2F7BF6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 17.5 10H16" fill="none" stroke="#2F7BF6" stroke-width="2.2" stroke-linecap="round"/></svg></b>을 눌러요</li><li>목록을 내려서 <b>홈 화면에 추가</b>를 눌러요</li><li>이름이 <b>2-2😻</b>인지 보고 오른쪽 위 <b>추가</b>!</li></ol></div></div>
+<div id="asStuBanner" style="display:none;position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9500;align-items:center;gap:8px;background:#FFF2BF;border:2px solid #5B4636;border-radius:999px;padding:4px 6px 4px 14px;box-shadow:0 3px 0 #5B4636;font-size:.9rem;white-space:nowrap;">👀 학생 화면으로 보는 중<button type="button" id="asStuBack" style="font:inherit;font-size:.85rem;border:2px solid #5B4636;border-radius:999px;background:#FFD84D;padding:3px 12px;cursor:pointer;">👑 선생님 화면으로</button></div>
 <div class="frames" id="frames"></div>
 <div id="chatPop"><div class="cp-head"><b>💬 우리 반 대화</b><button type="button" id="chatClose">✕</button></div><div class="cp-body" id="chatBody"></div></div>
 <script src="snd.js?v=1"></script>
@@ -75,7 +76,9 @@ try { const moved = localStorage.getItem('nyangApi'); if (!q.get('api') && moved
 const fresh = u => u + (u.includes('?') ? '&' : '?') + '_=' + Date.now();
 /* 👑 선생님 계정으로 로그인했으면 출석부 칸은 관리자 출석부 (안에서 👀 학생용 출석부 보기로 바꿀 수 있어요) */
 function isTLogin(){ try { const c = JSON.parse(localStorage.getItem('nyangStudent_v1') || sessionStorage.getItem('nyangStudent_v1') || 'null'); return !!(c && /(쌤|샘|선생님|교감|교장)$/.test(c.name || '')); } catch(e){ return false; } }
-function boardSrc(){ return isTLogin() ? 'index.html?tboard=1&api=' + encodeURIComponent(API) : 'index.html?view=1&api=' + encodeURIComponent(API); }
+const asStu = () => sessionStorage.getItem('nyangAsStudent') === '1';   // 👀 학생 화면으로 보기 (모든 칸 한 번에)
+const tMode = () => isTLogin() && !asStu();
+function boardSrc(){ return tMode() ? 'index.html?tboard=1&api=' + encodeURIComponent(API) : 'index.html?view=1&api=' + encodeURIComponent(API); }
 const SRC = { notice: 'student.html?only=notice&api=' + encodeURIComponent(API), me: 'student.html?api=' + encodeURIComponent(API), board: boardSrc(), guide: 'guide.html?inapp=1', ask: 'student.html?only=ask&api=' + encodeURIComponent(API), comm: 'student.html?only=comm&api=' + encodeURIComponent(API), mis: 'student.html?only=mis&api=' + encodeURIComponent(API) };
 const frames = {};
 /* 🐾 탭 로딩 화면 (접속 중 화면과 같은 모양) */
@@ -85,8 +88,8 @@ function tabLoadDone(t){ const d = document.querySelector(`.tabLd[data-ld="${t}"
 function show(t){
   if (!SRC[t]) t = 'board';
   curTab = t;
-  if (t === 'board'){ SRC.board = boardSrc(); const mode = isTLogin() ? 't' : 'v'; if (frames.board && frames.board.dataset.mode !== mode){ frames.board.dataset.mode = mode; tabLoad('board'); frames.board.addEventListener('load', () => tabLoadDone('board'), { once: true }); frames.board.src = fresh(SRC.board); } }
-  if (!frames[t]){ const f = document.createElement('iframe'); f.src = fresh(SRC[t]); f.title = t; if (t === 'board') f.dataset.mode = isTLogin() ? 't' : 'v'; tabLoad(t); f.addEventListener('load', () => tabLoadDone(t), { once: true }); f.onload = () => { try { if (f.classList.contains('on')) f.contentWindow.postMessage({ nyang:'shown' }, location.origin); } catch(e){} }; document.getElementById('frames').appendChild(f); frames[t] = f; }
+  if (t === 'board'){ SRC.board = boardSrc(); const mode = tMode() ? 't' : 'v'; if (frames.board && frames.board.dataset.mode !== mode){ frames.board.dataset.mode = mode; tabLoad('board'); frames.board.addEventListener('load', () => tabLoadDone('board'), { once: true }); frames.board.src = fresh(SRC.board); } }
+  if (!frames[t]){ const f = document.createElement('iframe'); f.src = fresh(SRC[t]); f.title = t; if (t === 'board') f.dataset.mode = tMode() ? 't' : 'v'; tabLoad(t); f.addEventListener('load', () => tabLoadDone(t), { once: true }); f.onload = () => { try { if (f.classList.contains('on')) f.contentWindow.postMessage({ nyang:'shown' }, location.origin); } catch(e){} }; document.getElementById('frames').appendChild(f); frames[t] = f; }
   document.querySelectorAll('.tabLd').forEach(d => { d.style.display = d.dataset.ld === t ? 'flex' : 'none'; });
   Object.entries(frames).forEach(([k, f]) => { f.classList.toggle('on', k === t); if (k !== t) try { f.contentWindow.postMessage({ nyang:'hidden' }, location.origin); } catch(e){} });
   try { frames[t].contentWindow.postMessage({ nyang:'shown' }, location.origin); } catch(e){}   // 아지트: 로그인 안 했으면 로그인 창
@@ -121,6 +124,21 @@ function chatToggle(open, room){
   try { chatF.contentWindow.postMessage({ nyang:'chatOpen', open, room }, location.origin); if (open) chatF.contentWindow.postMessage({ nyang:'shown' }, location.origin); } catch(e){}
 }
 document.getElementById('chatChip').onclick = () => chatToggle();
+/* 👀 학생 화면으로 보기: 선생님 계정일 때 위쪽 버튼 하나로 모든 칸(출석부 · 공지 · 커뮤니티 · 미션 · 실험실)을 한 번에 */
+function asStuSet(on){
+  if (on) sessionStorage.setItem('nyangAsStudent', '1'); else sessionStorage.removeItem('nyangAsStudent');
+  Object.values(frames).forEach(f => { try { f.contentWindow.postMessage({ nyang:'asStudent', on: !!on }, location.origin); } catch(e){} });
+  asStuUi(); if (curTab === 'board') show('board'); else if (frames.board) frames.board.dataset.mode = 'x';   // 출석부는 다음에 열 때 알맞은 화면으로
+}
+function asStuUi(){
+  const T = isTLogin(), on = T && asStu(), b = document.getElementById('asStuAll');
+  b.hidden = !T; b.classList.toggle('on', on); b.title = on ? '👑 선생님 화면으로 돌아가기' : '👀 모든 칸을 학생 화면으로 보기';
+  document.getElementById('asStuBanner').style.display = on ? 'flex' : 'none';
+  if (!T && asStu()) sessionStorage.removeItem('nyangAsStudent');
+}
+document.getElementById('asStuAll').onclick = () => asStuSet(!asStu());
+document.getElementById('asStuBack').onclick = () => asStuSet(false);
+asStuUi(); setInterval(asStuUi, 3000);
 document.getElementById('tChip').onclick = () => chatToggle(true, '👑');   // 👑 선생님 메시지가 왔을 때만 보여요
 document.getElementById('chatClose').onclick = () => chatToggle(false);
 addEventListener('message', e => { if (e.origin !== location.origin) return; const d = e.data || {}; if (d.nyang !== 'chat') return;
@@ -142,4 +160,5 @@ ib.onclick = async () => {
 };
 document.getElementById('iosX').onclick = () => document.getElementById('iosOv').classList.remove('on');
 </script>
+
 </body></html>
