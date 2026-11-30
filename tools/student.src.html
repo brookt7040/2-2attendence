@@ -2288,10 +2288,10 @@ function setAsStudent(on){
 }
 function tOff(quiet){ viewAsStudent = false; sessionStorage.removeItem('nyangAsStudent'); $('asStuBar').style.display = 'none'; tKey = ''; tAuthByLogin = false; localStorage.removeItem(TKEY); sessionStorage.removeItem(TKEY); document.querySelector('.tab-t').style.display = 'none'; document.documentElement.classList.remove('t-on'); if (current === 'admin') showTab('notice'); if (!quiet) toast('선생님 모드를 껐어요'); }
 /* 👑 관리 탭: 📮 소통 · 🎮 학생 앱 · 🛟 안전 (출석부·EXP·냥코인·비번·백업은 관리자 출석부 🖥) */
-const T_GROUPS = [['mis', '🎯 미션', [['creq', '✅ 신청 · 승인'], ['eco', '✏️ 미션 · 상점 편집']]],   // 🎯 미션 칸에서만 보여요
+const T_GROUPS = [['mis', '🎯 미션', [['creq', '✅ 신청 · 승인'], ['eco', '✏️ 미션 · 상점 편집'], ['eng', '📚 영어 문제']]],   // 🎯 미션 칸에서만 보여요
   ['rpg', '🐾 RPG', [['feat', '🎛️ 기능 스위치'], ['limit', '⏱ 횟수 제한'], ['cgive', '🎁 지급'], ['cbal', '💰 잔액 · 기록'], ['xp', '✨ 학생 EXP']]],
   ['msg', '📮 소통', [['ask', '🚨 신고·연락'], ['chat', '💬 대화'], ['board', '✏️ 알림·종례·스토리']]],
-  ['app', '🎮 학생 앱', [['stucfg', '⚙️ 화면 설정'], ['show', '📢 마을 게시물'], ['free', '⏰ 쉬는 시간'], ['eng', '📚 영어 문제']]],
+  ['app', '🎮 학생 앱', [['stucfg', '⚙️ 화면 설정'], ['show', '📢 마을 게시물'], ['free', '⏰ 쉬는 시간']]],
   ['safe', '🛟 안전', [['online', '🟢 접속 · 활동'], ['safe', '🚫 잠금 · 비속어 · 초기화'], ['npad', '📔 수첩']]]];
 const T_MIS = () => document.documentElement.classList.contains('only-mis');
 const tGroups = () => T_GROUPS.filter(g => (g[0] === 'mis') === T_MIS());   // 미션 칸 = 🎯 미션 관리만 · 커뮤니티 = 나머지
