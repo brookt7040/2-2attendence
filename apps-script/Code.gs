@@ -1033,8 +1033,6 @@ function studentCheckin_(name, map, body) {
   if (recs[name]) return { ok: true, error: 'already' };
   const list = remoteList_();
   if (list.some(function (x) { return x.n === name && !x.done; })) return { ok: true, error: 'pending' };
-  const late = String(((map.config || {}).lateTimeSetting) || '08:40');   // ⏰ 지각 시간부터는 앱 출석 X · 지각은 선생님이 출석부에서 직접 기록
-  if (!isTeacherName_(name) && Utilities.formatDate(new Date(), 'Asia/Seoul', 'HH:mm') >= late) return { ok: true, error: 'late', late: late };
   const rc = rcodeCfg_();
   if (rc.on && !isTeacherName_(name)) {           // 🔢 2차 확인: 교실 화면의 코드 (방금 전 코드까지 인정)
     const sl = rcodeSlot_(rc), code = String((body || {}).code || '').trim();

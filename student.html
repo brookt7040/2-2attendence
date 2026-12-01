@@ -4387,7 +4387,6 @@ async function doCheckin(){
     const j = await studentCall('checkin', { code: $('oathCode').value.trim() });
     if (j && j.ok && ['code', 'badcode'].includes(j.error)){ toast(j.error === 'code' ? '🔢 교실 화면 맨 위의 코드 4자리를 적어 주세요' : '🔢 코드가 달라요. 교실 화면 맨 위 코드를 다시 확인해요'); $('oathCode').focus(); return; }
     $('oathOv').style.display = 'none';
-    if (j && j.ok && j.error === 'late'){ alert(`⏰ ${j.late}이 지나서 앱으로는 출석할 수 없어요.\n\n교실에 오면 선생님께 말씀드려요. 지각은 선생님이 출석부에 직접 기록해 줘요.`); return; }
     if (j && j.ok && j.error === 'window'){ toast(`📱 원격 출석은 ${j.start}~${j.end}에만 돼요. 교실 출석부를 직접 눌러 주세요`); return; }
     if (!j.ok){ toast('다시 로그인해 주세요'); return; }
     if (j.error === 'already'){ toast('이미 출석했어요 '); refreshMe(true).then(render); return; }
