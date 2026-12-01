@@ -8557,7 +8557,7 @@ function init(){
     }
     loadDB();
     loadSync();
-    if (sync.apin) $('backView').style.display = 'block';
+    if (sync.apin && !/[?&](tboard|tback)=1/.test(location.search)) $('backView').style.display = 'block';   // 앱 안에서는 오른쪽 아래 👀 버튼 하나만 (tbSwitch)
     if (db.accessCode && !gateOk(db.accessCode) && !(window.NyLock && NyLock.isTeacher())) setTimeout(() => showGate(async v => { if (v === db.accessCode){ gatePass(v); return true; } return '❌ 코드가 달라요'; }), 50);
     gateCheckTimer();
     /* 👑 앱에서 선생님 계정으로 로그인한 채 출석부를 열면: 그 계정으로 관리자 출석부를 바로 연결해요 */
