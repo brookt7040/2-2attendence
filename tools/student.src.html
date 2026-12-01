@@ -159,6 +159,9 @@ html.agit .nb-edit{display:none;} .nbe-chips{display:flex;flex-wrap:wrap;gap:6px
 .n-item{display:flex;gap:10px;align-items:flex-start;padding:7px 2px;border-bottom:2px dashed #F0E2BC;font-size:1.3rem;line-height:1.45;word-break:keep-all;}
 .n-item:last-child{border-bottom:none;}
 .n-text{flex:1;}
+.n-item.has-d{cursor:pointer;} .n-more{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;width:1.45em;height:1.45em;font-size:.75em;vertical-align:.1em;border:2px solid var(--ink);border-radius:50%;background:#FFF2BF;}
+.nd-body{white-space:pre-wrap;font-size:1.1rem;line-height:1.7;background:#FFFDF6;border:2px dashed #E2D3B5;border-radius:12px;padding:10px 14px;max-height:60vh;overflow-y:auto;}
+.nbe-nrow{border:2px solid #E2D3B5;border-radius:12px;padding:6px;margin-bottom:6px;background:#FFFDF6;} .nbe-nrow input{width:100%;} .nbe-nrow textarea{width:100%;margin-top:4px;min-height:54px;border-style:dashed;}
 .ack{flex:none;border:2px solid var(--ink);border-radius:999px;padding:3px 10px;font-size:.95rem;background:#fff;cursor:pointer;box-shadow:0 2px 0 var(--ink);white-space:nowrap;}
 .ack.done{background:var(--mint);cursor:default;}
 .num{flex:none;width:34px;height:34px;border:3px solid var(--ink);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem;}
@@ -834,10 +837,13 @@ function lineToHw(L, old){
   const o = (old || []).find(h => h.text === text && (h.subj || '') === subj);
   return { id: o ? o.id : Date.now() + Math.floor(Math.random() * 1000), subj, text, due };
 }
+function nSplit(t){ t = String(t || ''); const i = t.indexOf('\n'); return i < 0 ? { title: t.trim(), detail: '' } : { title: t.slice(0, i).trim(), detail: t.slice(i + 1).trim() }; }
+const nbeNRow = t => { const n = nSplit(t); return `<div class="nbe-nrow"><input type="text" class="nbe-nt" maxlength="80" placeholder="한 줄 알림" value="${esc(n.title)}"><textarea class="nbe-nd" placeholder="📝 세부내용 (안 써도 돼요 · 쓰면 🔍가 붙어요)">${esc(n.detail)}</textarea></div>`; };
 function openNbEdit(kind){
   const [title, who] = NBE[kind], T = nbeTeacher(), pub = st.pub || {}, kids = (pub.students || []).map(x => x.name).filter(n => !/(쌤|샘|선생님|교감|교장)$/.test(n));
   let body = '';
-  if (kind === 'notices' || kind === 'closing') body = `<div class="hint">한 줄에 하나씩 적어요 · 지우면 사라져요</div><textarea id="nbeText" rows="7" style="width:100%;">${esc((kind === 'notices' ? st.notices : st.closing).join('\n'))}</textarea>`;
+  if (kind === 'notices') body = `<div class="hint">한 칸에 알림 하나 · 제목을 비우면 지워져요 · 세부내용을 쓰면 🔍가 붙어요</div><div id="nbeNotices">${(st.notices.length ? st.notices : ['']).map(nbeNRow).join('')}</div><button type="button" class="btn" id="nbeNAdd">＋ 알림 추가</button>`;
+  else if (kind === 'closing') body = `<div class="hint">한 줄에 하나씩 적어요 · 지우면 사라져요</div><textarea id="nbeText" rows="7" style="width:100%;">${esc(st.closing.join('\n'))}</textarea>`;
   else if (kind === 'hw') body = `<div class="hint">한 줄에 하나: <b>과목 | 내용 | 마감</b>(예: 과학 | 수행평가 | 12/1) · 마감은 비워도 돼요</div><textarea id="nbeText" rows="8" style="width:100%;">${esc((st.hw || []).map(hwToLine).join('\n'))}</textarea>`;
   else if (kind === 'meal') body = `<div class="hint">오늘 급식만 · 한 줄에 메뉴 하나</div><textarea id="nbeText" rows="8" style="width:100%;">${esc((st.meal || {})[todayStr()] || '')}</textarea>`;
   else { nbeClean = new Set(pub.clean || []); body = `<div class="hint">눌러서 넣고 빼요 · 뺀 친구는 ✔ 청소 끝으로 처리돼요</div><div class="nbe-chips" id="nbeChips">${kids.map(n => `<button type="button" data-nbec="${esc(n)}" class="${nbeClean.has(n) ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>`; }
@@ -859,7 +865,7 @@ async function nbeSave(kind){
       if (!ops.length){ bClose('msOv'); return; }
       j = T ? await tCall({ ops: ops.map(o => Object.assign({ op:'clean', ds: todayStr() }, o)) }) : await api(API, { method:'POST', body: JSON.stringify({ action:'nbEdit', kind, pin, ops }) });
     } else {
-      const list = kind === 'hw' ? lines.map(L => lineToHw(L, st.hw)) : lines;
+      const list = kind === 'hw' ? lines.map(L => lineToHw(L, st.hw)) : kind === 'notices' ? [...document.querySelectorAll('#nbeNotices .nbe-nrow')].map(r => { const t = r.querySelector('.nbe-nt').value.replace(/\s+/g, ' ').trim(), d = r.querySelector('.nbe-nd').value.replace(/\r/g, '').trim(); return t ? (d ? t + '\n' + d : t) : ''; }).filter(Boolean) : lines;
       j = T ? await tCall({ ops:[{ op: kind, list }] }) : await api(API, { method:'POST', body: JSON.stringify({ action:'nbEdit', kind, pin, list }) });
     }
   } catch(e){ toast('연결이 안 돼요'); return; }
@@ -1545,8 +1551,9 @@ function render(){
 
   // 알림
   document.body.classList.toggle('nb-t', nbeTeacher());   // ✏️ 고치기는 선생님 화면에만
-  $('noticeList').innerHTML = st.notices.length ? st.notices.map(t => {
-    return `<div class="n-item"><span>🐾</span><span class="n-text">${esc(t)}</span></div>`;   // '확인했어요' 버튼은 없어요
+  $('noticeList').innerHTML = st.notices.length ? st.notices.map((t, i) => {
+    const n = nSplit(t);   // 📢 첫 줄 = 제목 · 다음 줄부터 = 세부내용 (🔍 누르면 크게)
+    return `<div class="n-item${n.detail ? ' has-d' : ''}"${n.detail ? ` data-ndet="${i}"` : ''}><span>🐾</span><span class="n-text">${esc(n.title)}${n.detail ? '<span class="n-more" title="세부내용 보기">🔍</span>' : ''}</span></div>`;   // '확인했어요' 버튼은 없어요
   }).join('') : '<div class="empty">알림이 없어요</div>';
   renderMealHw(); renderSummary(fresh);
   $('closingList').innerHTML = st.closing.length ? st.closing.map((t, i) => `<div class="n-item"><span class="num">${i + 1}</span><span class="n-text">${esc(t)}</span></div>`).join('') : '<div class="empty">아직 종례 내용이 없어요</div>';
@@ -1950,7 +1957,7 @@ function renderSummary(fresh){
   const hwTxt = h => { const L = h.due ? dLabel(h.due) : null, dd = !L ? '' : L.diff === 0 ? '오늘' : L.diff === 1 ? '내일' : `D-${L.diff}`; return `${dd ? `<b class="${L.diff <= 1 ? 'hot' : ''}">${dd}</b> ` : ''}${esc((h.subj ? h.subj + ' ' : '') + h.text)}`; };
   box.innerHTML =
     row('closing', '📋 종례', cl.length ? esc(cl.slice(0, 2).join(' · ')) + more(cl.length - 2) : '아직 없어요', !cl.length) +
-    row('notice', '📢 알림', nt.length ? esc(nt[0]) + more(nt.length - 1) : '없어요', !nt.length) +
+    row('notice', '📢 알림', nt.length ? esc(nSplit(nt[0]).title) + more(nt.length - 1) : '없어요', !nt.length) +
     row('clean', '🧹 청소', !fresh ? '아직 안 정해졌어요' : pub.clean.length ? esc(pub.clean.join(', ')) : '없어요! ✨', !fresh || !pub.clean.length) +
     row('meal', '🍱 급식', menu.length ? esc(menu.join(' · ')) : '아직 없어요', !menu.length) +
     row('hw', '📚 숙제', hw.length ? hw.slice(0, 2).map(hwTxt).join(' · ') + more(hw.length - 2) : '없어요! 🎉', !hw.length);
@@ -2440,6 +2447,8 @@ document.addEventListener('click', async e => {
   if (t.closest('#asStuBack')){ setAsStudent(false); return; }
   { const e1 = t.closest('[data-nbedit]'); if (e1){ openNbEdit(e1.dataset.nbedit); return; } }
   { const e2 = t.closest('[data-nbesave]'); if (e2){ nbeSave(e2.dataset.nbesave); return; } }
+  if (t.closest('#nbeNAdd')){ $('nbeNotices').insertAdjacentHTML('beforeend', nbeNRow('')); const ins = $('nbeNotices').querySelectorAll('.nbe-nt'); ins[ins.length - 1].focus(); return; }
+  { const nd = t.closest('[data-ndet]'); if (nd){ const n = nSplit(st.notices[+nd.dataset.ndet]); bOpen('msOv', `<h2>📢 ${esc(n.title)}</h2><div class="nd-body">${esc(n.detail)}</div><div style="text-align:right;margin-top:10px;"><button type="button" class="btn btn-y" data-bclose="msOv">닫기</button></div>`); return; } }
   { const e3 = t.closest('[data-nbec]'); if (e3){ const n = e3.dataset.nbec; if (nbeClean.has(n)) nbeClean.delete(n); else nbeClean.add(n); e3.classList.toggle('on'); return; } }
   if ((!tKey && !tAuthByLogin) || !t.closest('#p-admin')) return;
   if (t.closest('#tAsStuBtn')){ setAsStudent(true); return; }
