@@ -2843,7 +2843,7 @@ function streakOf(name){
     const ds = getTodayStr(d), wd = d.getDay(), day = db.records[ds];
     if (wd !== 0 && wd !== 6 && day && Object.keys(day).length){
       const r = day[name];
-      if (r && (r.status === 'present' || r.status === 'late')) n++;
+      if (r && (r.status === 'present' || (r.status === 'late' && r.tier === 'excused'))) n++;   // ⏰ 지각하면 연속 출석이 끊겨요 (질병 등 인정 지각은 이어져요)
       else if (!(i === 0 && !r)) break;
     }
     d.setDate(d.getDate() - 1);
