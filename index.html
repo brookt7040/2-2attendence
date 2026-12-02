@@ -322,6 +322,7 @@ body.view-mode .tt-all-btn{pointer-events:auto;}
 .ca-modal{max-width:640px;width:92vw;}
 .ca-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px;}
 .ca-grid button{font-family:inherit;font-size:1.05rem;border:2px solid #E6D9CA;border-radius:12px;background:#fff;padding:8px 4px;cursor:pointer;color:var(--ink);}
+.ca-grid button.out{border-style:dashed;color:#9A8670;background:#F6F1E6;}
 .ca-grid button.on{border-color:var(--ink);background:#E2DAFF;}
 .ca-grid button.auto{background:#EEE;color:#999;cursor:default;}
 .pr-sec{margin:10px 0;} .pr-h{font-size:1.05rem;margin-bottom:6px;} .pr-h b{font-weight:normal;background:#FFE58A;border-radius:999px;padding:0 8px;margin-left:4px;}
@@ -1169,7 +1170,7 @@ body.rc-on{padding-top:84px;} body.rc-on #toast{top:96px;}   /* 알림 말풍선
 <div class="overlay" id="cleanAddOv">
   <div class="modal ca-modal"><button type="button" class="modal-x" data-close="cleanAddOv" title="닫기">✕</button>
     <h2>🧹 Cleaning Duty 추가</h2>
-    <div class="form-hint">이름을 누르면 오늘 청소 당번에 <b>넣고 · 빼요</b>. 회색은 EXP·욕설 때문에 자동으로 된 친구예요.<br>↪ 표시는 전날 청소를 안 끝내서(✔ 안 됨) <b>넘어온</b>친구예요. 눌러서 뺄 수 있어요. 청소를 마치면 Cleaning Duty에서 이름을 눌러 ✔ 해 주세요.</div>
+    <div class="form-hint">이름을 누르면 오늘 청소 당번에 <b>넣고 · 빼요</b>. 회색은 EXP·욕설 때문에 자동으로 된 친구예요.<br>↪ 표시는 전날 청소를 안 끝내서(✔ 안 됨) <b>넘어온</b>친구예요. 눌러서 뺄 수 있어요. 실수로 뺐으면 <b>↩</b> 표시를 다시 누르면 돌아와요. 청소를 마치면 Cleaning Duty에서 이름을 눌러 ✔ 해 주세요.</div>
     <div class="ca-grid" id="cleanAddGrid"></div></div>
 </div>
 <div class="overlay" id="mhOv">
@@ -2652,11 +2653,14 @@ function openRev(){
 function openCleanAdd(){ renderCleanAdd(); $('cleanAddOv').style.display = 'flex'; }
 function renderCleanAdd(){
   const ds = getTodayStr();
-  $('cleanAddGrid').innerHTML = kids().map(n => { const man = cleanManual(n), carry = !man && !cleanBase(n, ds) && isCleaner(n), auto = !man && !carry && isCleaner(n);
-    return `<button type="button" class="${man || carry ? 'on' : ''} ${auto ? 'auto' : ''}" data-ca="${esc(n)}" ${auto ? 'disabled' : ''} ${carry ? 'title="어제에서 넘어온 당번 · 누르면 빼요"' : ''}>${man ? '🧹 ' : carry ? '↪ ' : ''}${esc(n)}</button>`; }).join('');
+  $('cleanAddGrid').innerHTML = kids().map(n => { const out = !!((db.cleanDone[ds] || {})['-' + n]), man = cleanManual(n), carry = !out && !man && !cleanBase(n, ds) && isCleaner(n), auto = !out && !man && !carry && isCleaner(n);
+    return `<button type="button" class="${man || carry ? 'on' : ''} ${auto ? 'auto' : ''} ${out ? 'out' : ''}" data-ca="${esc(n)}" ${auto ? 'disabled' : ''} ${carry ? 'title="어제에서 넘어온 당번 · 누르면 빼요"' : out ? 'title="뺀 당번 · 누르면 다시 넣어요"' : ''}>${man ? '🧹 ' : carry ? '↪ ' : out ? '↩ ' : ''}${esc(n)}</button>`; }).join('');
 }
 function toggleCleanManual(n){
   const ds = getTodayStr(); db.cleanDone[ds] = db.cleanDone[ds] || {};
+  if (db.cleanDone[ds]['-' + n]){   // ↩ 실수로 뺀 당번 다시 넣기
+    delete db.cleanDone[ds]['-' + n]; saveDB(); syncOp({ op:'clean', ds, name: '-' + n, v: false }); renderMenuBoard(); renderCleanAdd(); publishPub();
+    showToast(`↩ ${n} 다시 청소 당번에 넣었어요`); return; }
   if (!cleanManual(n) && !cleanBase(n, ds) && cleanCarry(n, ds)){   // ↪ 넘어온 당번 빼기
     db.cleanDone[ds]['-' + n] = true; saveDB(); syncOp({ op:'clean', ds, name: '-' + n, v: true }); renderMenuBoard(); renderCleanAdd(); publishPub();
     showToast(`${n} 넘어온 청소 당번에서 뺐어요`); return; }
