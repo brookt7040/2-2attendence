@@ -3479,7 +3479,7 @@ function openVillage(opts){
   }
   function close(){ alive = false; editStop(false); cancelAnimationFrame(raf); clearInterval(poll); clearInterval(beat); window.removeEventListener('resize', resize); window.removeEventListener('keydown', kbDown); window.removeEventListener('keyup', kbUp); window.removeEventListener('blur', kbClear); root.remove(); opts.onClose && opts.onClose(); }
   resize(); updateTop(); pull().then(() => { if (!state) say('마을에 연결하지 못했어요'); });
-  poll = setInterval(() => { if (!document.hidden) pull(); }, 4000);
+  poll = setInterval(() => { if (!document.hidden && !window.FRAME_OFF) pull(); }, 4000);
   // 앉아 있거나 건물 안에 있을 때는 2분마다 "아직 여기 있어요" 알려요
   beat = setInterval(() => { const c = me(); if (c && !document.hidden && (c.sit || scene !== 'out')) sendMove(c, c.sit ? { s: c.sit.s, t: c.sit.t, a: c.sit.a } : null); }, 120000);
   raf = requestAnimationFrame(frame);
@@ -4259,6 +4259,10 @@ function cafeStop(fail, why){
 document.addEventListener('visibilitychange', () => { if (document.hidden && cafe && cafe.on) cafeStop(true, '다른 앱으로 가거나 화면을 꺼서 실패했어요'); });
 addEventListener('pagehide', () => { if (cafe && cafe.on) cafeStop(true); });
 addEventListener('message', e => { if (e.origin === location.origin && (e.data || {}).nyang === 'hidden' && cafe && cafe.on) cafeStop(true, '다른 탭으로 가서 실패했어요'); });
+/* ⚡ 앱에서 이 칸이 숨으면 서버에 묻기를 멈추고, 다시 보이면 바로 새로 받아요 */
+addEventListener('message', e => { if (e.origin !== location.origin || C_ONLY) return; const k = (e.data || {}).nyang;
+  if (k === 'hidden') window.FRAME_OFF = true;
+  else if (k === 'shown'){ const was = window.FRAME_OFF; window.FRAME_OFF = false; if (was){ try { pull(); if (me){ chatPull(); if (current === 'coin') coinCall('coins'); } } catch(err){} } } });
 
 async function enterVillage(){
   if (featOff('village')){ toast(ERR.off); return; }
@@ -4285,7 +4289,7 @@ async function enterVillage(){
     onMail: owner => openMail(owner), onDiary: owner => openDiary(owner), onCafe: () => openCafe(), onStory: () => openStory(true), onReport: name => openReport(name), storyOn: () => { let seen = ''; try { seen = localStorage.getItem('nyangStorySeen') || ''; } catch(e){} return !!(st.story && String(st.story.id) !== seen); },
     onClose: () => clearInterval(villageChatTimer) });
   let vTick = 0;
-  villageChatTimer = setInterval(() => { if (me && !document.hidden){ chatPull(); if (++vTick % 10 === 0) coinCall('coins'); } }, 3000);
+  villageChatTimer = setInterval(() => { if (me && !document.hidden && !window.FRAME_OFF){ chatPull(); if (++vTick % 10 === 0) coinCall('coins'); } }, 3000);
   if (!me) toast('로그인하면 내 고양이로 걸어 다닐 수 있어요');
 }
 let tickerCfg = { look: true, lookMin: 60, mega: true, megaMin: 60 }, newsNow = [], newsOn = true, newsKinds = { look: true, play: true, eng: true, hana: true, house: true, idea: true };
@@ -5482,11 +5486,13 @@ function bootDone(ok){
     const q = new URLSearchParams(location.search), who = q.get('who');
     if (q.get('tab') === 'me'){ showTab('me'); if (!me){ openLogin(); if (who) $('loginName').value = who; } }
   }
-  setInterval(tPoll, 30000);
-  setInterval(() => pull(), 20000);
-  setInterval(() => { if (me && !document.hidden) chatPull(); }, current === 'village' ? 6000 : 6000);
-  setInterval(() => { if (me && !document.hidden) askList(); }, 60000);
-  setInterval(() => { if (me && !document.hidden && current === 'coin') coinCall('coins'); }, 30000);
+  /* ⚡ 앱에서 지금 보고 있는 칸만 서버에 물어봐요 (숨은 칸 · 꺼진 화면은 쉬어요) · 💬 대화 창은 닫혀 있으면 20초마다 (새 메시지 점만) */
+  const awake = () => !document.hidden && !window.FRAME_OFF;
+  setInterval(() => { if (awake()) tPoll(); }, 30000);
+  setInterval(() => { if (awake()) pull(); }, 20000);
+  let chatN = 0; setInterval(() => { if (!me || document.hidden) return; if (window.FRAME_OFF && !C_ONLY) return; if (C_ONLY && !chatPopOpen && (++chatN % 4)) return; chatPull(); }, 5000);
+  setInterval(() => { if (me && awake()) askList(); }, 60000);
+  setInterval(() => { if (me && awake() && current === 'coin') coinCall('coins'); }, 30000);
 })();
 </script>
 <script src="pad.js?v=5"></script>

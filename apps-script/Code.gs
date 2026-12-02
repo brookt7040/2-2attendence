@@ -277,25 +277,48 @@ function pubDefault_(pub) {
   const st = (pub && pub.students) || [];
   return !st.length || st.every(function (x) { return /^친구\d+$/.test(String((x && x.name) || x)); });
 }
+/* ⚡ 'data' 시트는 캐시에 줄마다 담아 두고 읽어요 (시트를 통째로 읽는 건 캐시가 비었을 때만 · 10분)
+ *  DR:# = 줄 목록 · DR:키 = 그 줄 JSON (100KB 넘는 줄은 시트에서 그 줄만 읽어요) */
+const DR_TTL_ = 600;
+function drDrop_() { try { cache_().removeAll(['DR:#']); drTouch_(); } catch (e) {} }
+function drTouch_() { try { cache_().put('DR:v', String(Date.now()) + Math.random(), 21600); } catch (e) {} }   // 쓰는 중에 읽은 옛 값이 캐시에 덮어쓰지 않게
+function drPut_(k, json) { try { if (json.length < 95000) cache_().put('DR:' + k, json, DR_TTL_); else cache_().remove('DR:' + k); } catch (e) {} }
 function readRows_() {
-  const sh = sheet_(DATA_SHEET, ['key', 'json', 'updated']);
-  const n = sh.getLastRow();
-  const map = {}, rows = {};
+  const sh = sheet_(DATA_SHEET, ['key', 'json', 'updated']), C = cache_();
+  try {
+    const ix = JSON.parse(C.get('DR:#') || 'null');
+    if (ix && ix.keys && ix.rows) {
+      const got = C.getAll(ix.keys.map(function (k) { return 'DR:' + k; })), map = {}, miss = [];
+      ix.keys.forEach(function (k) { const v = got['DR:' + k]; if (v == null) miss.push(k); else { try { map[k] = JSON.parse(v); } catch (e) { miss.push(k); } } });
+      if (miss.length <= 4) {
+        miss.forEach(function (k) {
+          const r = sh.getRange(ix.rows[k], 1, 1, 2).getValues()[0];
+          if (String(r[0]) !== k) throw new Error('shift');
+          try { map[k] = JSON.parse(r[1]); } catch (e) {} drPut_(k, String(r[1]));
+        });
+        return { sh: sh, map: map, rows: ix.rows };
+      }
+    }
+  } catch (e) {}
+  const v0 = C.get('DR:v'), n = sh.getLastRow();
+  const map = {}, rows = {}, put = {};
   if (n >= 2) {
     sh.getRange(2, 1, n - 1, 2).getValues().forEach(function (r, i) {
       if (!r[0]) return;
       rows[r[0]] = i + 2;
       try { map[r[0]] = JSON.parse(r[1]); } catch (err) {}
+      if (String(r[1]).length < 95000) put['DR:' + r[0]] = String(r[1]);
     });
   }
+  try { if (C.get('DR:v') === v0) C.putAll(put, DR_TTL_), C.put('DR:#', JSON.stringify({ keys: Object.keys(rows), rows: rows }), DR_TTL_); } catch (e) {}
   return { sh: sh, map: map, rows: rows };
 }
 function writeRows_(db, keys) {
   const now = new Date();
   keys.forEach(function (k) {
     const row = [k, JSON.stringify(db.map[k]), now];
-    if (db.rows[k]) db.sh.getRange(db.rows[k], 1, 1, 3).setValues([row]);
-    else { db.sh.appendRow(row); db.rows[k] = db.sh.getLastRow(); }
+    if (db.rows[k]) { db.sh.getRange(db.rows[k], 1, 1, 3).setValues([row]); drTouch_(); drPut_(k, row[1]); }
+    else { db.sh.appendRow(row); db.rows[k] = db.sh.getLastRow(); drDrop_(); }   // 새 줄이 생기면 줄 목록을 다시 읽어요
   });
 }
 
@@ -609,9 +632,8 @@ function handlePost_(body, auth) {
           break;
         }
         case 'expAck': {
-          const ids = (o.ids || []).map(String);
-          let q = []; try { q = JSON.parse(props_().getProperty('expq') || '[]'); } catch (e) {}
-          props_().setProperty('expq', JSON.stringify(q.filter(function (x) { return ids.indexOf(String(x.id)) < 0; })));
+          const ids = (o.ids || []).map(String), L = xqLock_();
+          try { const q = expqRead_(); expqWrite_(q.filter(function (x) { return ids.indexOf(String(x.id)) < 0; })); } finally { if (L) L.releaseLock(); }
           break;
         }
         case 'rcodeSet': { const c0 = rcodeCfg_(), c = o.cfg || {}; props_().setProperty('rcode', JSON.stringify({ on: c.on !== false, start: /^\d{1,2}:\d{2}$/.test(c.start) ? c.start : c0.start, end: /^\d{1,2}:\d{2}$/.test(c.end) ? c.end : c0.end, step: Math.max(1, Math.min(30, Number(c.step) || 5)), secret: c0.secret })); break; }   // 🔢 원격 출석 코드 설정
@@ -663,6 +685,7 @@ function handlePost_(body, auth) {
       if (n >= 2) sh.getRange(2, 1, n - 1, 3).clearContent();
       const keys = Object.keys(map).sort();
       if (keys.length) sh.getRange(2, 1, keys.length, 3).setValues(keys.map(function (k) { return [k, JSON.stringify(map[k]), now]; }));
+      drDrop_();
     } else {
       writeRows_(db, Object.keys(dirty));
     }
@@ -793,7 +816,7 @@ function propsGc_() {
     const batch = del.slice(0, 400);
     batch.forEach(function (k) { P.deleteProperty(k); });
     try { CacheService.getScriptCache().removeAll(batch.map(function (k) { return 'P:' + k; })); } catch (e) {}
-    if (del.length <= 400) P.setProperty('propsGcDay', today);   // 남았으면 다음 요청 때 이어서
+    if (del.length <= 400){ P.setProperty('propsGcDay', today); try { coinArchive_(); } catch (e) {} }   // 남았으면 다음 요청 때 이어서 · 📦 냥코인 정리도 하루 한 번
     P.setProperty('propsGcLog', JSON.stringify({ at: new Date().toISOString(), keys: keys.length, del: batch.length, left: del.length - batch.length }));
   } catch (e) {}
 }
@@ -909,7 +932,11 @@ function migrateV64_() {
   } catch (e) {} finally { lock.releaseLock(); }
 }
 function handleStudentCore_(body) {
-  migrateV64_(); migrateV66_(); migrateV66b_(); migrateV66c_(); propsGc_();
+  if (props_().getProperty('migAll') !== '66c') {   // 🔧 한 번만 하는 정리들 (다 끝나면 이 한 줄만 확인해요)
+    migrateV64_(); migrateV66_(); migrateV66b_(); migrateV66c_();
+    if (['mig:v64', 'mig:v66', 'mig:v66b', 'mig:v66c'].every(function (k) { return props_().getProperty(k) === '1'; })) props_().setProperty('migAll', '66c');
+  }
+  propsGc_();
   const name = String(body.name || '');
   const chk = checkStudent_(name, body.pin);
   if (!chk.ok) return chk;
@@ -1790,7 +1817,9 @@ function confiscate_(name, map, dry) {
   const ds = todayStr_(), rows = readCoins_(), cut = { coins: 0, exp: 0, items: 0 };
   rows.forEach(function (r) { if (r.name !== name || String(r.t).slice(0, 10) !== ds || ['채집', '판매', '우연'].indexOf(r.kind) < 0 || r.amt <= 0) return; if (inClass_(map, String(r.t).slice(11, 16))) cut.coins += r.amt; });
   (((map['day:' + ds] || {}).bonus) || []).forEach(function (b) { if (b.who === name && /^채집/.test(b.item || '') && b.t && inClass_(map, b.t)) cut.exp += Number(b.exp) || 0; });
-  let q = []; try { q = JSON.parse(props_().getProperty('expq') || '[]'); } catch (e) {}
+  const XL = dry ? null : xqLock_();
+  try {
+  let q = expqRead_();
   const keep = q.filter(function (x) { const hm = Utilities.formatDate(new Date(x.ts), 'Asia/Seoul', 'HH:mm'); const hit = x.n === name && /^채집/.test(x.why || '') && Utilities.formatDate(new Date(x.ts), 'Asia/Seoul', 'yyyy-MM-dd') === ds && inClass_(map, hm) && !x.lease; if (hit) cut.expq = (cut.expq || 0) + (Number(x.exp) || 0); return !hit; });
   // 이미 오늘 압수한 만큼은 빼요 (다시 '압수 찾기'를 눌러도 두 번 빼앗지 않게)
   const prevC = rows.reduce(function (a, r) { return a + (r.name === name && String(r.t).slice(0, 10) === ds && r.kind === '압수' && r.amt < 0 ? -r.amt : 0); }, 0);
@@ -1799,7 +1828,7 @@ function confiscate_(name, map, dry) {
   cut.coins = Math.max(0, cut.coins - prevC); cut.exp = Math.max(0, cut.exp - prevE);
   const b = bagOf_(name); cut.items = Object.keys(b.items).reduce(function (a, k) { return a + b.items[k]; }, 0);
   if (dry) return cut;
-  if (q.length !== keep.length) props_().setProperty('expq', JSON.stringify(keep));
+  if (q.length !== keep.length) expqWrite_(keep);
   if (cut.coins) addCoin_(name, -cut.coins, '🚨 압수: 수업 시간에 얻은 코인', '압수', 'cf:' + name + ':' + ds + ':' + Date.now(), rows);
   if (cut.exp) expQueue_(name, -cut.exp, '🚨 압수: 수업 시간 채집 EXP');
   b.items = {}; props_().setProperty('bag:' + name, JSON.stringify(b));
@@ -1807,13 +1836,14 @@ function confiscate_(name, map, dry) {
   let log = []; try { log = JSON.parse(props_().getProperty('banlog:' + ds) || '[]'); } catch (e) {}
   log.push({ n: name, at: Utilities.formatDate(new Date(), 'Asia/Seoul', 'HH:mm'), coins: cut.coins, exp: cut.exp + (cut.expq || 0), items: cut.items }); props_().setProperty('banlog:' + ds, JSON.stringify(log.slice(-100)));
   return cut;
+  } finally { if (XL) XL.releaseLock(); }
 }
 /* 👑 오늘 수업 시간에 채집 · 팔기 한 학생 전부 찾아서 압수 (dry = 미리 보기) */
 function classSweep_(dry) {
   const map = readRows_().map, ds = todayStr_(), rows = readCoins_(), who = {};
   rows.forEach(function (r) { if (String(r.t).slice(0, 10) === ds && ['채집', '판매', '우연'].indexOf(r.kind) >= 0 && r.amt > 0 && inClass_(map, String(r.t).slice(11, 16))) who[r.name] = 1; });
   (((map['day:' + ds] || {}).bonus) || []).forEach(function (b) { if (/^채집/.test(b.item || '') && b.t && inClass_(map, b.t)) who[b.who] = 1; });
-  let q = []; try { q = JSON.parse(props_().getProperty('expq') || '[]'); } catch (e) {}
+  const q = expqRead_();
   q.forEach(function (x) { if (/^채집/.test(x.why || '') && Utilities.formatDate(new Date(x.ts), 'Asia/Seoul', 'yyyy-MM-dd') === ds && inClass_(map, Utilities.formatDate(new Date(x.ts), 'Asia/Seoul', 'HH:mm'))) who[x.n] = 1; });
   const out = Object.keys(who).filter(function (n) { return !isTeacherName_(n); }).map(function (n) { return Object.assign({ name: n }, confiscate_(n, map, dry)); });
   return { ok: true, dry: dry, list: out, periods: classPeriods_(map) };
@@ -2263,6 +2293,44 @@ function archiveSheet_(name, header) {
   bk.getRange(1, 1, vals.length, header.length).setValues(vals);
   sh.getRange(2, 1, n - 1, header.length).clearContent();
 }
+/* 💾 주간 자동 백업: 매주 월요일 새벽 4시에 '서버 전체 백업'을 드라이브 '냥냥 백업' 폴더에 남겨요 (최근 8개만)
+ *  처음 한 번: Apps Script 편집기에서 함수 '자동백업켜기'를 골라 ▶ 실행 → 권한 허용 */
+function 자동백업켜기() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'weeklyBackup') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('weeklyBackup').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(4).inTimezone('Asia/Seoul').create();
+  weeklyBackup(); Logger.log('✅ 자동 백업을 켰어요. 매주 월요일 새벽 4시 · 드라이브 \'냥냥 백업\' 폴더 (지금 한 번 만들었어요)');
+}
+function 자동백업끄기() { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'weeklyBackup') ScriptApp.deleteTrigger(t); }); Logger.log('자동 백업을 껐어요'); }
+function weeklyBackup() {
+  propsW_ = null;
+  const it = DriveApp.getFoldersByName('냥냥 백업'), folder = it.hasNext() ? it.next() : DriveApp.createFolder('냥냥 백업');
+  const b = backupAll_(); b.version = 2; b.app = 'nyang-server';
+  folder.createFile('냥냥-서버백업-' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd') + '.json', JSON.stringify(b), 'application/json');
+  const files = []; const fi = folder.getFiles(); while (fi.hasNext()) files.push(fi.next());
+  files.filter(function (f) { return /^냥냥-서버백업-/.test(f.getName()); }).sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); }).slice(8).forEach(function (f) { f.setTrashed(true); });
+  props_().setProperty('lastBackup', nowStr_());
+}
+/* 📦 냥코인 기록 정리 (하루 한 번): 35일 지난 기록은 '냥코인 보관' 시트로 옮기고, 학생마다 합계 한 줄(이월)만 남겨요
+ *  잔액은 그대로 · '한 번만' 보상 표시(날짜 없는 중복키)가 있는 줄은 그대로 둬요 */
+function coinArchive_() {
+  const cut = Utilities.formatDate(new Date(Date.now() - 35 * 86400000), 'Asia/Seoul', 'yyyy-MM-dd');
+  const sh = sheet_(COIN_SHEET, COIN_HEADER), n = sh.getLastRow(); if (n < 800) return;
+  const lock = lightLock_(20000);
+  try {
+    const n2 = sh.getLastRow(), vals = sh.getRange(2, 1, n2 - 1, 7).getValues(); let k = 0;
+    while (k < vals.length && String(vals[k][1]).replace(/^'/, '').slice(0, 10) < cut) k++;
+    if (k < 300) return;
+    const old = vals.slice(0, k), keep = [], sums = {};
+    old.forEach(function (r) { if (r[6] && !/\d{4}-?\d{2}-?\d{2}/.test(String(r[6]))) keep.push(r); else if (String(r[2])) sums[r[2]] = (sums[r[2]] || 0) + (Number(r[3]) || 0); });
+    const arch = sheet_(COIN_SHEET + ' 보관', COIN_HEADER); arch.getRange(arch.getLastRow() + 1, 1, old.length, 7).setValues(old);
+    let seq = Number(props_().getProperty('coinSeq') || 0);
+    const head = keep.concat(Object.keys(sums).filter(function (nm) { return sums[nm]; }).map(function (nm) { seq++; return [seq, "'" + cut + ' 00:00', nm, sums[nm], '📦 ' + cut + ' 전 기록 합계 (냥코인 보관 시트)', '이월', '']; }));
+    props_().setProperty('coinSeq', String(seq));
+    if (head.length) sh.getRange(2, 1, head.length, 7).setValues(head);
+    if (k > head.length) sh.deleteRows(2 + head.length, k - head.length);
+    props_().setProperty('coinArchLog', JSON.stringify({ at: nowStr_(), moved: k, kept: head.length }));
+  } finally { lock.releaseLock(); }
+}
 function backupAll_() {
   const map = readRows_().map, props = props_().getProperties(), safe = {};
   Object.keys(props).forEach(function (k) { if (k.indexOf('pin:') !== 0 && k !== 'teacherKey' && k.indexOf('fail:') !== 0) safe[k] = props[k]; });
@@ -2349,19 +2417,39 @@ function missionWeek_() {
 }
 function periodKey_(limit) { return limit === 'day' ? missionDay_() : limit === 'week' ? missionWeek_() : limit === 'once' ? 'all' : String(Date.now()); }
 /* ✨ 서버에서 생긴 EXP(미션·영어 등)는 교실 출석부가 가져가서 기록해요 */
+/* ✨ EXP 대기열: 학생마다 'xq:이름' 칸에 나눠 담아요 (속성 한 칸은 9KB까지라 한 줄로 모으면 넘쳐서 EXP가 사라졌어요)
+ *  채집 · 마을 활동은 10분 단위로 묶어요 ('채집 ×5') · 출석부가 가져갈 때까지 기다려요 */
+function xqKeys_() { return PropertiesService.getScriptProperties().getKeys().filter(function (k) { return k.indexOf('xq:') === 0; }); }
+function expqRead_() {
+  let q = []; try { q = JSON.parse(props_().getProperty('expq') || '[]') || []; } catch (e) {}
+  xqKeys_().forEach(function (k) { try { q = q.concat(JSON.parse(props_().getProperty(k) || '[]') || []); } catch (e) {} });
+  return q;
+}
+function expqWrite_(q) {
+  const by = {}; q.forEach(function (x) { (by[x.n] = by[x.n] || []).push(x); });
+  xqKeys_().forEach(function (k) { if (!by[k.slice(3)]) props_().deleteProperty(k); });
+  Object.keys(by).forEach(function (n) { props_().setProperty('xq:' + n, JSON.stringify(by[n].slice(-80))); });
+  if (props_().getProperty('expq') !== null) props_().deleteProperty('expq');
+}
+function xqLock_() { const l = LockService.getScriptLock(); if (l.hasLock()) return null; try { l.waitLock(8000); return l; } catch (e) { return null; } }
 function expQueue_(name, exp, why) {
   if (!exp) return;
-  let q = []; try { q = JSON.parse(props_().getProperty('expq') || '[]'); } catch (e) {}
-  q.push({ id: Date.now() + Math.random(), n: name, exp: exp, why: why, ts: Date.now() });
-  props_().setProperty('expq', JSON.stringify(q.slice(-300))); bump_();
+  const L = xqLock_();
+  try {
+    const k = 'xq:' + name; let q = []; try { q = JSON.parse(props_().getProperty(k) || '[]') || []; } catch (e) {}
+    const now = Date.now(), grp = /^채집/.test(why) ? '채집' : /마을 활동/.test(why) ? '🏘️ 마을 활동' : '', bk = Math.floor(now / 600000);
+    const hit = grp ? q.filter(function (x) { return !x.lease && x.g === grp && x.b === bk && (x.exp > 0) === (exp > 0); })[0] : null;
+    if (hit) { hit.exp += exp; hit.c = (hit.c || 1) + 1; hit.why = grp + ' ×' + hit.c; }
+    else { const o = { id: now + Math.random(), n: name, exp: exp, why: why, ts: now }; if (grp) { o.g = grp; o.b = bk; } q.push(o); }
+    props_().setProperty(k, JSON.stringify(q.slice(-80)));
+  } finally { if (L) L.releaseLock(); }
 }
 function claimExp_() {
   const lock = LockService.getScriptLock();
   try { lock.waitLock(5000); } catch (e) { return []; }
   try {
-    let q = []; try { q = JSON.parse(props_().getProperty('expq') || '[]'); } catch (e) {}
-    const now = Date.now(), out = q.filter(function (x) { return !x.lease || now - x.lease > 60000; });
-    if (out.length) { out.forEach(function (x) { x.lease = now; }); props_().setProperty('expq', JSON.stringify(q)); }
+    const q = expqRead_(), now = Date.now(), out = q.filter(function (x) { return !x.lease || now - x.lease > 60000; });
+    if (out.length) { out.forEach(function (x) { x.lease = now; }); expqWrite_(q); }
     return out;
   } finally { lock.releaseLock(); }
 }
@@ -2834,7 +2922,7 @@ function coinCat_(k) { return k === '출석' ? 'att' : (k === '미션' || k === 
 function overview_(one) {
   const map = readRows_().map, rows = readCoins_(), ds = todayStr_(), kids = kidNames_(map), priv = (map.pub || {}).priv || {}, P = props_();
   const wk = []; for (let i = 6; i >= 0; i--) wk.push(Utilities.formatDate(new Date(Date.now() - i * 86400000), 'Asia/Seoul', 'yyyy-MM-dd'));
-  let q = []; try { q = JSON.parse(P.getProperty('expq') || '[]') || []; } catch (e) {}
+  const q = expqRead_();
   const expDay = function (n, d) {   // 그날 EXP (출석 + 보너스)
     const day = map['day:' + d] || {}, r = (day.records || {})[n]; let e = r ? Number(r.exp) || 0 : 0;
     (day.bonus || []).forEach(function (b) { if (b.who === n) e += Number(b.exp) || 0; }); return e;

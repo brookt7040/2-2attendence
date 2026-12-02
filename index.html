@@ -2650,6 +2650,10 @@ function rcodeTick(){
   bar.innerHTML = `<span class="rc-t">📱 원격 출석 코드</span><b class="rc-c">${code.split('').map(d => `<i>${d}</i>`).join('')}</b><span class="rc-n">${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} 뒤 바뀌어요</span>`;
 }
 setInterval(rcodeTick, 1000);
+/* ⚡ 앱 안에서 출석부 칸이 숨으면 서버에 묻기를 쉬고, 다시 보이면 바로 새로 받아요 */
+addEventListener('message', e => { if (e.origin !== location.origin) return; const k = (e.data || {}).nyang;
+  if (k === 'hidden') window.FRAME_OFF = true;
+  else if (k === 'shown'){ const was = window.FRAME_OFF; window.FRAME_OFF = false; if (!was) return; try { if (VIEW){ if (viewCode) viewFetch(viewCode === '__none__' ? '' : viewCode).then(j => { if (j && j.ok) viewApply(j); }).catch(() => {}); } else if (sync.url) pullSync(); } catch(err){} } });
 /* 👑 ↔ 👀 앱 안에서 관리자 출석부 · 학생용 출석부 오가기 */
 (function(){ try {
   const q = new URLSearchParams(location.search), api = q.get('api'); if (!api || !(q.get('tboard') === '1' || q.get('tback') === '1')) return;
@@ -8272,7 +8276,7 @@ function openVillage(opts){
   }
   function close(){ alive = false; editStop(false); cancelAnimationFrame(raf); clearInterval(poll); clearInterval(beat); window.removeEventListener('resize', resize); window.removeEventListener('keydown', kbDown); window.removeEventListener('keyup', kbUp); window.removeEventListener('blur', kbClear); root.remove(); opts.onClose && opts.onClose(); }
   resize(); updateTop(); pull().then(() => { if (!state) say('마을에 연결하지 못했어요'); });
-  poll = setInterval(() => { if (!document.hidden) pull(); }, 4000);
+  poll = setInterval(() => { if (!document.hidden && !window.FRAME_OFF) pull(); }, 4000);
   // 앉아 있거나 건물 안에 있을 때는 2분마다 "아직 여기 있어요" 알려요
   beat = setInterval(() => { const c = me(); if (c && !document.hidden && (c.sit || scene !== 'out')) sendMove(c, c.sit ? { s: c.sit.s, t: c.sit.t, a: c.sit.a } : null); }, 120000);
   raf = requestAnimationFrame(frame);
@@ -8565,7 +8569,7 @@ async function viewStart(){
   let saved = null; try { saved = JSON.parse(localStorage.getItem(GATE_KEY) || 'null'); } catch(e){}
   const tryCode = saved && Date.now() < saved.until ? saved.code : '';
   try { const j = await viewFetch(tryCode); if (j.ok){ viewEpoch = Number(j.epoch) || 0; if (tryCode && !gateOk(tryCode)){ viewGate(); return; } viewCode = tryCode || '__none__'; viewApply(j); } else viewGate(); } catch(e){ bootDone(false); }
-  setInterval(async () => { if (!viewCode || !gateOk(viewCode) && viewCode !== '__none__') return; try { const j = await viewFetch(viewCode === '__none__' ? '' : viewCode); if (j.ok) viewApply(j); else if (j.error === 'gate'){ viewCode = ''; viewGate(); } } catch(e){} }, 20000);
+  setInterval(async () => { if (window.FRAME_OFF || document.hidden) return; if (!viewCode || !gateOk(viewCode) && viewCode !== '__none__') return; try { const j = await viewFetch(viewCode === '__none__' ? '' : viewCode); if (j.ok) viewApply(j); else if (j.error === 'gate'){ viewCode = ''; viewGate(); } } catch(e){} }, 20000);
 }
 /* 🔧 v66: '최  희' · '최 희' → '최희' 통일 · 시험용 계정 '이하나' 지우기 (서버와 같은 규칙) */
 const NAME_FIX66 = { '최  희':'최희', '최 희':'최희' }, NAME_DROP66 = ['이하나'];
@@ -8631,7 +8635,7 @@ function init(){
     updateSoundStatusText();
     updateSyncUI();
     if (sync.url){ pullSync(); }
-    setInterval(() => { if (sync.url) pullSync(); }, 15000);
+    setInterval(() => { if (sync.url && !window.FRAME_OFF) pullSync(); }, 15000);   // ⚡ 앱에서 출석부 칸이 숨어 있으면 쉬어요
     setInterval(updateSyncUI, 5000);
   } catch(e){ console.error('초기화 에러:', e); }
 }
