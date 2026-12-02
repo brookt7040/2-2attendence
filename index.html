@@ -184,6 +184,7 @@ button,input,textarea{font-family:inherit;color:var(--ink);}
 .menu-item .pts{white-space:nowrap;}
 .pts.plus{color:#1F8A5F;} .pts.minus{color:#D6456E;}
 .clean-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:3px dashed #EAD49A;font-size:1.15rem;}
+.clean-chip .cx{display:inline-block;margin-left:4px;background:#E24B4A;color:#fff;border-radius:999px;padding:0 6px;font-size:.78em;line-height:1.5;vertical-align:.1em;}
 .clean-chip{border:2px solid var(--ink);border-radius:999px;padding:2px 11px;background:var(--lav);cursor:pointer;font-size:1.1rem;}
 .clean-chip.cw-swear,.clean-big .cb-names span.cw-swear{background:#D9F5B8;} .clean-chip.cw-carry,.clean-big .cb-names span.cw-carry{background:#FFE0B8;} .clean-chip.cw-add,.clean-big .cb-names span.cw-add{background:#CDEBFF;}
 .clean-chip.done{background:var(--mint);text-decoration:line-through;color:#6D8F7F;}
@@ -1701,8 +1702,8 @@ const LEVELS = [
   { name:'전설냥',   deco:'🏆', fill:'#FFE98A', line:'#B98A10' }
 ];
 /* 🎨 레벨마다 열리는 꾸미기 아이템 (색깔은 학생이 직접 골라요) */
-const SLOT_ORDER = ['back','neck','earL','earR','face','top'];
-const SLOT_LABEL = { eye:'얼굴', mouth:'얼굴', face:'얼굴 장식', top:'머리 위', earR:'오른쪽 귀', earL:'왼쪽 귀', neck:'목', back:'등', fur:'털빛' };
+const SLOT_ORDER = ['back','body','neck','earL','earR','face','top'];
+const SLOT_LABEL = { eye:'얼굴', mouth:'얼굴', face:'얼굴 장식', top:'머리 위', earR:'오른쪽 귀', earL:'왼쪽 귀', neck:'목', back:'등', body:'옷', fur:'털빛' };
 const ITEMS = [
   { id:'eye', lv:1, icon:'👀', name:'눈 색', slot:'eye', colors:[
     { n:'갈색', c:'#9A7440', d:'#4A3523' }, { n:'까망', c:'#5A5A5A', d:'#1E1E1E' }, { n:'하늘', c:'#6FB8FF', d:'#2F6FB0' },
@@ -1747,6 +1748,19 @@ const ITEMS = [
   { id:'cherry', lv:1, buy:true, icon:'🍒', name:'체리 핀', slot:'earL', acc:'cherry', colors:[ { n:'빨강' }, { n:'분홍', pal:{R:'#FFB8D4'} }, { n:'금빛', pal:{R:'#F2B705'} } ] },
   { id:'strawberry', lv:1, buy:true, icon:'🍓', name:'딸기 모자', slot:'top', acc:'strawberry', colors:[ { n:'빨강' }, { n:'분홍', pal:{R:'#FFB8D4'} }, { n:'초코', pal:{R:'#8B5A3C',w:'#FFE8C2'} } ] },
   { id:'nightcap', lv:1, buy:true, icon:'🌙', name:'수면 모자', slot:'top', acc:'nightcap', colors:[ { n:'하늘' }, { n:'분홍', pal:{b:'#FFB8D4'} } ] },
+  /* 👕 고양이 옷 (몸 · 상점에서 사요) */
+  { id:'hoodie', lv:1, buy:true, icon:'🧥', name:'후드티', slot:'body', acc:'hoodie', colors:[ { n:'보라' }, { n:'분홍', pal:{H:'#FF9EC4',P:'#E8679A'} }, { n:'회색', pal:{H:'#B8BFCC',P:'#8A93A3'} } ] },
+  { id:'uniform', lv:1, buy:true, icon:'👔', name:'교복', slot:'body', acc:'uniform', colors:[ { n:'남색' }, { n:'회색', pal:{J:'#6B7280'} }, { n:'초록', pal:{J:'#2F6B4F'} } ] },
+  { id:'santasuit', lv:1, buy:true, icon:'🎅', name:'산타옷', slot:'body', acc:'santasuit', colors:[ { n:'빨강' }, { n:'초록', pal:{R:'#4FB06D'} } ] },
+  { id:'hanbok', lv:1, buy:true, icon:'👘', name:'한복', slot:'body', acc:'hanbok', colors:[ { n:'노랑·분홍' }, { n:'연두·빨강', pal:{Y:'#C8EE7E',S:'#E84A5F'} }, { n:'하늘·보라', pal:{Y:'#A8D8FF',G:'#7A5FE0',S:'#9F86FF'} } ] },
+  { id:'overalls', lv:1, buy:true, icon:'👖', name:'멜빵바지', slot:'body', acc:'overalls', colors:[ { n:'청·노랑' }, { n:'분홍·하양', pal:{B:'#FF8FB8',S:'#FFFFFF'} } ] },
+  { id:'cape', lv:1, buy:true, icon:'🧙', name:'마법사 망토', slot:'body', acc:'cape', colors:[ { n:'밤하늘' }, { n:'빨강', pal:{V:'#A32D2D'} } ] },
+  { id:'stripe', lv:1, buy:true, icon:'👕', name:'줄무늬 티', slot:'body', acc:'stripe', colors:[ { n:'파랑' }, { n:'빨강', pal:{B:'#E84A5F'} }, { n:'초록', pal:{B:'#4FB06D'} } ] },
+  { id:'raincoat', lv:1, buy:true, icon:'☔', name:'우비', slot:'body', acc:'raincoat', colors:[ { n:'노랑' }, { n:'분홍', pal:{Y:'#FF9EC4',k:'#C9507F'} } ] },
+  { id:'pajama', lv:1, buy:true, icon:'🛌', name:'잠옷', slot:'body', acc:'pajama', colors:[ { n:'하늘' }, { n:'분홍', pal:{B:'#FFC7DD'} } ] },
+  { id:'tracksuit', lv:1, buy:true, icon:'🏃', name:'체육복', slot:'body', acc:'tracksuit', colors:[ { n:'초록' }, { n:'남색', pal:{G:'#2E3A66'} } ] },
+  { id:'tuxedo', lv:1, buy:true, icon:'🤵', name:'턱시도', slot:'body', acc:'tuxedo', colors:[ { n:'빨간 나비' }, { n:'파란 나비', pal:{R:'#5FAEF5'} } ] },
+  { id:'xsweater', lv:1, buy:true, icon:'🧶', name:'크리스마스 스웨터', slot:'body', acc:'xsweater', colors:[ { n:'빨강' }, { n:'초록', pal:{R:'#4FB06D',G:'#E84A5F'} } ] },
   { id:'tfur', lv:1, icon:'👑', name:'선생님 전용 털빛', slot:'fur', teacher:true, colors:[
     { n:'황금 선생님', grad:['#FFF3B0','#FFE066','#FFC93C','#FFE066'], diag:true, line:'#9A6A10', stars:true }, { n:'칠판 초록', fill:'#5E8F6E', line:'#2F4F3A' },
     { n:'분필 하양', grad:['#FFFFFF','#F3F3F3','#FFFFFF','#E9E9E9'], line:'#8A8A8A' }, { n:'빨간펜', grad:['#FF8A8A','#FF6F6F','#E84A5F'], line:'#8A1F2E' },
@@ -2132,6 +2146,19 @@ const ACC = {
   santa:     { at:[0,4],  rows:["....RRW","..RRRR.",".RRRRRR","WWWWWWWW"], pal:{R:'#E84A5F',W:'#FFFFFF'} },
   antler:    { at:[0,3],  rows:["b.b......b.b","bbb......bbb",".b........b."], pal:{b:'#A0703F'} },
   nightcap:  { at:[0,3],  rows:["...bbbbb...",".bbBbbBbbbW","bbbbbbbbbb."], pal:{b:'#A8C8FF',B:'#FFFFFF',W:'#FFFFFF'} },
+  /* 👕 고양이 옷: 몸(11~14줄)의 털 칸에만 칠해요 · cloth(r, c) → 팔레트 글자 */
+  hoodie:    { cloth:(r, c) => r === 13 && c >= 6 && c <= 9 ? 'P' : r === 11 && (c === 6 || c === 9) ? 'w' : 'H', pal:{H:'#9F86FF',P:'#7A5FE0',w:'#FFFFFF'} },
+  uniform:   { cloth:(r, c) => r <= 12 && (c === 7 || c === 8) ? 'T' : r <= 12 && (c === 6 || c === 9) ? 'W' : 'J', pal:{J:'#2E3A66',W:'#FFFFFF',T:'#E84A5F'} },
+  santasuit: { cloth:(r, c) => r === 13 ? (c === 7 || c === 8 ? 'Y' : 'K') : r === 14 ? 'W' : (c === 7 || c === 8) && r === 12 ? 'W' : 'R', pal:{R:'#E84A5F',W:'#FFFFFF',K:'#2E2A36',Y:'#FFD84D'} },
+  hanbok:    { cloth:(r, c) => r <= 12 ? (r === 12 && (c === 7 || c === 8) ? 'G' : 'Y') : 'S', pal:{Y:'#FFE066',G:'#E84A5F',S:'#FF8FB8'} },
+  overalls:  { cloth:(r, c) => r >= 13 || c === 5 || c === 10 ? 'B' : 'S', pal:{B:'#5FAEF5',S:'#FFE066'} },
+  cape:      { cloth:(r, c) => (r * 7 + c * 3) % 11 === 0 ? 'Y' : 'V', pal:{V:'#3C3489',Y:'#FFD84D'} },
+  stripe:    { cloth:(r, c) => r % 2 ? 'A' : 'B', pal:{A:'#FFFFFF',B:'#5FAEF5'} },
+  raincoat:  { cloth:(r, c) => c === 7 && r <= 13 && r % 2 ? 'k' : 'Y', pal:{Y:'#FFD84D',k:'#B07A00'} },
+  pajama:    { cloth:(r, c) => (r + c) % 3 === 0 ? 'W' : 'B', pal:{B:'#A8C8FF',W:'#FFFFFF'} },
+  tracksuit: { cloth:(r, c) => c === 3 || c === 12 ? 'W' : c === 7 && r <= 12 ? 'Z' : 'G', pal:{G:'#2F8A5C',W:'#FFFFFF',Z:'#D3DAE3'} },
+  tuxedo:    { cloth:(r, c) => r === 11 && (c === 7 || c === 8) ? 'R' : r <= 12 && c >= 6 && c <= 9 ? 'W' : 'K', pal:{K:'#2E2A36',W:'#FFFFFF',R:'#E84A5F'} },
+  xsweater:  { cloth:(r, c) => r === 12 ? (c % 2 ? 'W' : 'G') : r === 13 && c % 3 === 0 ? 'W' : 'R', pal:{R:'#E84A5F',G:'#4FB06D',W:'#FFFFFF'} },
   bubble:    { at:[6,13], rows:[".b.","bwb","bbb"], pal:{b:'#BFE6FF',w:'#FFFFFF'} },
   stars:     { fn:g => { [[4,4],[5,11],[11,6],[12,9],[13,5],[10,11]].forEach(([r,c]) => { if (g[r][c]) g[r][c] = '#FFFFFF'; }); g[0][7] = '#FFE066'; g[1][6] = '#FFE066'; g[1][8] = '#FFE066'; g[1][7] = '#FFF6B0'; g[2][7] = '#FFE066'; } },
   sparkles:  { fn:g => { [[0,1],[1,0],[1,2],[2,1],[10,14],[11,13],[11,15],[12,14]].forEach(([r,c]) => g[r][c] = '#FFC21A'); g[1][1] = '#FFF6B0'; g[11][14] = '#FFF6B0'; } },
@@ -2228,6 +2255,7 @@ function applyAcc(g, key, palOverride){
   const a = ACC[key]; if (!a) return;
   if (a.fn){ a.fn(g); return; }
   const pal = palOverride ? Object.assign({}, a.pal, palOverride) : a.pal;
+  if (a.cloth){ for (let r = 11; r <= 14; r++) for (let c = 0; c < 16; c++){ if (CAT_BASE[r][c] !== 'f') continue; const ch = a.cloth(r, c); if (ch && pal[ch]) g[r][c] = pal[ch]; } return; }
   const [r0, c0] = a.at;
   a.rows.forEach((row, dr) => [...row].forEach((ch, dc) => {
     if (ch === '.') return;
@@ -2889,8 +2917,14 @@ function dayTotalOn(n, ds){ const r = (db.records[ds] || {})[n]; return (r ? Num
 const CLEAN_LATE_UNTIL = '2026-12-01';   // 🧹 12/1부터 지각은 청소에 자동으로 안 들어가요 (선생님이 ➕로 직접 넣어요)
 function cleanBase(n, ds){ return (ds < CLEAN_LATE_UNTIL && dayTotalOn(n, ds) < 0) || swearToday(n, ds) || !!((db.cleanDone || {})[ds] || {})['+' + n]; }
 function prevClassDay(ds){ const d = parseDate(ds); for (let i = 0; i < 10; i++){ d.setDate(d.getDate() - 1); const k = getTodayStr(d), wd = d.getDay(); if (wd !== 0 && wd !== 6 && db.records[k] && Object.keys(db.records[k]).length) return k; } return ''; }
-function cleanCarry(n, ds, depth){ if ((depth || 0) > 10) return false; const p = prevClassDay(ds); if (!p) return false; const dn = (db.cleanDone || {})[p] || {}; return !dn[n] && cleanOn(n, p, (depth || 0) + 1); }
-function cleanOn(n, ds, depth){ const dn = (db.cleanDone || {})[ds] || {}; if (dn['-' + n]) return false; return cleanBase(n, ds) || cleanCarry(n, ds, depth); }
+/* 🧹 청소는 횟수로 쌓여요: 그날 당번이 되면 1번 + 전날까지 못 한 만큼 넘어와요 (✔ 누를 때마다 1번씩 줄어요 · '이름#2' = 두 번째 ✔) */
+function cleanDoneCnt(n, ds){ const dn = (db.cleanDone || {})[ds] || {}; let k = dn[n] ? 1 : 0; for (let i = 2; i <= 9; i++) if (dn[n + '#' + i]) k++; return k; }
+function cleanOwed(n, ds, depth){ const dn = (db.cleanDone || {})[ds] || {}; if (dn['-' + n]) return 0; return (cleanBase(n, ds) ? 1 : 0) + cleanCarryN(n, ds, depth); }
+function cleanCarryN(n, ds, depth){ if ((depth || 0) > 10) return 0; const p = prevClassDay(ds); if (!p) return 0; return Math.max(0, cleanOwed(n, p, (depth || 0) + 1) - cleanDoneCnt(n, p)); }
+function cleanCarry(n, ds, depth){ return cleanCarryN(n, ds, depth) > 0; }
+function cleanOn(n, ds, depth){ return cleanOwed(n, ds, depth) > 0; }
+function cleanLeft(n){ const ds = getTodayStr(); return Math.max(0, cleanOwed(n, ds) - cleanDoneCnt(n, ds)); }
+function cleanChip(n){ const left = cleanLeft(n), done = left === 0; return `<button type="button" class="clean-chip cw-${cleanWhy(n)} ${done ? 'done' : ''}" data-clean="${esc(n)}" title="${done ? '✔ 다 했어요 · 누르면 1번 되돌려요' : `청소 ${left}번 남았어요 · 누르면 1번 했어요`}">${done ? '✔ ' : ''}${esc(n)}${left >= 2 ? `<span class="cx">×${left}</span>` : ''}</button>`; }
 function flipCard(card){
   if (card.classList.contains('flipping')) return;
   card.classList.add('flipping');
@@ -3316,16 +3350,16 @@ function renderMenuBoard(){
   html += `<div><div class="menu-col-title">✨ 얻을 수 있어요</div>${plus.map(item).join('') || '<div class="clean-empty">항목 없음</div>'}</div>`;
   html += `<div><div class="menu-col-title">💦 깎여요</div>${minus.map(item).join('') || '<div class="clean-empty">항목 없음</div>'}</div>`;
   html += '</div><div class="menu-auto">🎯 미션 +10~40 · 📚 영어 학원 +25 · 📖 도감 완성 +30~100 · 🥇 1~5등 +5 <small>· EXP를 받으면 냥코인도 함께!</small></div>';
-  const ds = getTodayStr(), day = todayData(), done = db.cleanDone[ds] || {};
-  const cleaners = kids().filter(n => isCleaner(n) && !(/[?&]view=1/.test(location.search) && done[n]));   // 📺 학생용 출석부: ✔ 끝낸 친구는 빠져요
+  const ds = getTodayStr(), day = todayData();
+  const cleaners = kids().filter(n => isCleaner(n) && !(/[?&]view=1/.test(location.search) && cleanLeft(n) === 0));   // 📺 학생용 출석부: ✔ 끝낸 친구는 빠져요
   html += `<div class="clean-row"><span>🧹 Cleaning Duty</span>${cleaners.length
-    ? cleaners.map(n => `<button type="button" class="clean-chip cw-${cleanWhy(n)} ${done[n] ? 'done' : ''}" data-clean="${esc(n)}">${done[n] ? '✔ ' : ''}${esc(n)}</button>`).join('')
+    ? cleaners.map(cleanChip).join('')
     : '<span class="clean-empty">없어요! 모두 오늘 EXP 플러스다냥 </span>'}</div>`;
   box.innerHTML = html;
   const side = $('cleanSide');
   if (side) side.classList.toggle('empty', !cleaners.length);
   if (side) side.innerHTML = `<div class="t" style="display:flex;align-items:center;">🧹 Cleaning Duty<button type="button" class="clean-add edit-mini" data-cleanadd title="청소 당번 추가 · 빼기 (관리자)" style="margin-left:auto;">✏️</button></div>` + (cleaners.length
-    ? cleaners.map(n => `<button type="button" class="clean-chip cw-${cleanWhy(n)} ${done[n] ? 'done' : ''}" data-clean="${esc(n)}">${done[n] ? '✔ ' : ''}${esc(n)}</button>`).join('')
+    ? cleaners.map(cleanChip).join('')
     : '<span class="clean-empty">없어요! </span>');
   renderNoteSide();
 }
@@ -3358,10 +3392,15 @@ function renderCoinView(){
 }
 function toggleClean(name){
   const ds = getTodayStr();
-  db.cleanDone[ds] = db.cleanDone[ds] || {};
-  db.cleanDone[ds][name] = !db.cleanDone[ds][name];
-  saveDB(); syncOp({ op:'clean', ds, name, v: !!db.cleanDone[ds][name] }); renderMenuBoard(); publishPub();
-  if (db.cleanDone[ds][name]){ sfx('normal'); setBubble(`${name}, 청소 고마워냥! 반짝반짝 ✨`, 3500); }
+  const dn = db.cleanDone[ds] = db.cleanDone[ds] || {}, owed = cleanOwed(name, ds), cnt = cleanDoneCnt(name, ds);
+  if (cnt < owed){   // ✔ 1번 했어요
+    const key = cnt === 0 ? name : name + '#' + (cnt + 1); dn[key] = true;
+    saveDB(); syncOp({ op:'clean', ds, name: key, v: true }); renderMenuBoard(); publishPub();
+    const left = owed - cnt - 1; sfx('normal'); setBubble(left > 0 ? `${name}, 청소 1번 했다냥! 아직 ${left}번 남았어 🧹` : `${name}, 청소 고마워냥! 반짝반짝 ✨`, 3500);
+  } else if (cnt > 0){   // ↩ 잘못 눌렀으면 1번 되돌려요
+    const key = cnt === 1 ? name : name + '#' + cnt; delete dn[key];
+    saveDB(); syncOp({ op:'clean', ds, name: key, v: false }); renderMenuBoard(); publishPub();
+  }
 }
 
 let giveIdx = -1;
@@ -5152,11 +5191,11 @@ function buildPub(){
     const li = levelInfo(sm[n] || 0), r = day[n], tk = r ? recTier(r) : null;
     priv[n] = { lv: li.lv, lvName: LEVELS[li.lv - 1].name, exp: li.exp, need: li.need, next: li.next, pct: Math.round(li.pct * 100),
       today: r ? { tier: tk, label: TIER_META[tk].short, icon: TIER_META[tk].icon, time: r.time || '', exp: Number(r.exp) || 0, rank: r.rank || 0, remote: !!r.remote, status: r.status, charId: r.charId || '', fur: r.fur || '', sec: r.sec, why: r.why || '' } : null,
-      total: dayTotal(n), clean: isCleaner(n) && !((db.cleanDone || {})[getTodayStr()] || {})[n], dex: myDex(n), dexIds: myDexIds(n), dexDone: (db.collect || {})[n] || {} };
+      total: dayTotal(n), clean: isCleaner(n) && cleanLeft(n) > 0, dex: myDex(n), dexIds: myDexIds(n), dexDone: (db.collect || {})[n] || {} };
     return { name: n, lv: li.lv, lvName: LEVELS[li.lv - 1].name, look: (db.looks && db.looks[n]) || defaultLook(li.lv) };
   });
-  const dn = (db.cleanDone || {})[getTodayStr()] || {}, cl = kids().filter(n => isCleaner(n) && !dn[n]);   // ✔ 청소 끝낸 친구는 학생 화면에서 빠져요
-  return { title: db.mainTitle, ds: getTodayStr(), clean: cl, cleanWhy: Object.fromEntries(cl.map(n => [n, cleanWhy(n)])), students, priv, lvTh: lvThresholds(), lvNames: LEVELS.map(L => L.name) };
+  const cl = kids().filter(n => isCleaner(n) && cleanLeft(n) > 0);   // ✔ 청소 끝낸 친구는 학생 화면에서 빠져요
+  return { title: db.mainTitle, ds: getTodayStr(), clean: cl, cleanWhy: Object.fromEntries(cl.map(n => [n, cleanWhy(n)])), cleanCnt: Object.fromEntries(cl.map(n => [n, cleanLeft(n)]).filter(x => x[1] >= 2)), students, priv, lvTh: lvThresholds(), lvNames: LEVELS.map(L => L.name) };
 }
 function publishPub(){
   if (!sync.url || sync.api < 3) return;

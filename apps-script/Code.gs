@@ -81,9 +81,14 @@ const ITEM_RULES = {
   /* 🛒 상점에서 산 친구만 (inv.cats) */
   santa: { lv: 1, slot: 'top', n: 3, buy: true }, antler: { lv: 1, slot: 'top', n: 2, buy: true }, glasses: { lv: 1, slot: 'face', n: 3, buy: true },
   sunglasses: { lv: 1, slot: 'face', n: 2, buy: true }, headphones: { lv: 1, slot: 'top', n: 3, buy: true }, halo: { lv: 1, slot: 'top', n: 2, buy: true },
-  heart: { lv: 1, slot: 'top', n: 2, buy: true }, cherry: { lv: 1, slot: 'earL', n: 3, buy: true }, strawberry: { lv: 1, slot: 'top', n: 3, buy: true }, nightcap: { lv: 1, slot: 'top', n: 2, buy: true }
+  heart: { lv: 1, slot: 'top', n: 2, buy: true }, cherry: { lv: 1, slot: 'earL', n: 3, buy: true }, strawberry: { lv: 1, slot: 'top', n: 3, buy: true }, nightcap: { lv: 1, slot: 'top', n: 2, buy: true },
+  /* 👕 고양이 옷 (몸) */
+  hoodie: { lv: 1, slot: 'body', n: 3, buy: true }, uniform: { lv: 1, slot: 'body', n: 3, buy: true }, santasuit: { lv: 1, slot: 'body', n: 2, buy: true },
+  hanbok: { lv: 1, slot: 'body', n: 3, buy: true }, overalls: { lv: 1, slot: 'body', n: 2, buy: true }, cape: { lv: 1, slot: 'body', n: 2, buy: true },
+  stripe: { lv: 1, slot: 'body', n: 3, buy: true }, raincoat: { lv: 1, slot: 'body', n: 2, buy: true }, pajama: { lv: 1, slot: 'body', n: 2, buy: true },
+  tracksuit: { lv: 1, slot: 'body', n: 2, buy: true }, tuxedo: { lv: 1, slot: 'body', n: 2, buy: true }, xsweater: { lv: 1, slot: 'body', n: 2, buy: true }
 };
-const LOOK_SLOTS = ['eye', 'mouth', 'top', 'earR', 'earL', 'neck', 'back', 'fur', 'face'];
+const LOOK_SLOTS = ['eye', 'mouth', 'top', 'earR', 'earL', 'neck', 'back', 'fur', 'face', 'body'];
 
 /* ---------------- 입구 ---------------- */
 function doGet(e) {
@@ -866,6 +871,25 @@ function migrateV66b_() {
     props_().setProperty('mig:v66b', '1'); bump_();
   } catch (e) { console.log('mig66b ' + e); } finally { lock.releaseLock(); }
 }
+/* 🔧 v66c 한 번만: 👕 고양이 옷 12종을 냥냥 상점(고양이 꾸미기)에 넣어요 */
+const CLOTHES_V66C_ = [['hoodie', '🧥', '후드티', 120, ['보라', '분홍', '회색']], ['uniform', '👔', '교복', 150, ['남색', '회색', '초록']], ['santasuit', '🎅', '산타옷', 150, ['빨강', '초록']],
+  ['hanbok', '👘', '한복', 200, ['노랑·분홍', '연두·빨강', '하늘·보라']], ['overalls', '👖', '멜빵바지', 100, ['청·노랑', '분홍·하양']], ['cape', '🧙', '마법사 망토', 250, ['밤하늘', '빨강']],
+  ['stripe', '👕', '줄무늬 티', 80, ['파랑', '빨강', '초록']], ['raincoat', '☔', '우비', 100, ['노랑', '분홍']], ['pajama', '🛌', '잠옷', 100, ['하늘', '분홍']],
+  ['tracksuit', '🏃', '체육복', 120, ['초록', '남색']], ['tuxedo', '🤵', '턱시도', 200, ['빨간 나비', '파란 나비']], ['xsweater', '🧶', '크리스마스 스웨터', 150, ['빨강', '초록']]];
+function migrateV66c_() {
+  if (props_().getProperty('mig:v66c') === '1') return;
+  let lock; try { lock = LockService.getScriptLock(); lock.waitLock(15000); } catch (e) { return; }
+  try {
+    if (props_().getProperty('mig:v66c') === '1') return;
+    const db = readRows_(), eco = (db.map.config || {}).economy;
+    if (eco) {
+      eco.shop = eco.shop || [];
+      CLOTHES_V66C_.forEach(function (o) { o[4].forEach(function (cn, ci) { const id = 'k_' + o[0] + '_' + ci; if (!eco.shop.some(function (x) { return x.id === id; })) eco.shop.push({ id: id, cat: 'catitem', item: o[0] + ':' + ci, name: o[1] + ' ' + cn + ' ' + o[2], price: o[3] }); }); });
+      eco.rev = (Number(eco.rev) || 0) + 1; writeRows_(db, ['config']); cacheDrop_(['v:pub']);
+    }
+    props_().setProperty('mig:v66c', '1'); bump_();
+  } catch (e) { console.log('mig66c ' + e); } finally { lock.releaseLock(); }
+}
 function migrateV64_() {
   if (props_().getProperty('mig:v64') === '1') return;
   let lock; try { lock = LockService.getScriptLock(); lock.waitLock(15000); } catch (e) { return; }
@@ -885,7 +909,7 @@ function migrateV64_() {
   } catch (e) {} finally { lock.releaseLock(); }
 }
 function handleStudentCore_(body) {
-  migrateV64_(); migrateV66_(); migrateV66b_(); propsGc_();
+  migrateV64_(); migrateV66_(); migrateV66b_(); migrateV66c_(); propsGc_();
   const name = String(body.name || '');
   const chk = checkStudent_(name, body.pin);
   if (!chk.ok) return chk;

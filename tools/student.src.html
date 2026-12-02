@@ -1558,7 +1558,7 @@ function render(){
   renderMealHw(); renderSummary(fresh);
   $('closingList').innerHTML = st.closing.length ? st.closing.map((t, i) => `<div class="n-item"><span class="num">${i + 1}</span><span class="n-text">${esc(t)}</span></div>`).join('') : '<div class="empty">아직 종례 내용이 없어요</div>';
   $('cleanList').innerHTML = !fresh ? '<div class="empty">오늘 출석부가 아직 열리지 않았어요</div>'
-    : (pub.clean.length ? `<div class="clean-list">${pub.clean.map(n => `<span class="cw-${(pub.cleanWhy || {})[n] || ''}">${esc(n)}</span>`).join('')}</div>` : '<div class="empty">없어요! 모두 오늘 EXP 플러스 </div>');
+    : (pub.clean.length ? `<div class="clean-list">${pub.clean.map(n => `<span class="cw-${(pub.cleanWhy || {})[n] || ''}">${esc(n)}${(pub.cleanCnt || {})[n] >= 2 ? ` <b style="color:#E24B4A;">×${pub.cleanCnt[n]}</b>` : ''}</span>`).join('')}</div>` : '<div class="empty">없어요! 모두 오늘 EXP 플러스 </div>');
   renderCheckin(fresh);
   placeClosing();
   $('specialBox').innerHTML = special.banners.map(b => `<div class="sp-banner">${{ birthday:'🎂', congrats:'🎉', cheer:'💪', praise:'🏆', love:'💛' }[b.style] || '🎉'} <b>${esc(b.text)}</b> <small>from. ${esc(b.n)}</small></div>`).join('') +
@@ -1662,7 +1662,7 @@ async function saveProfile(){
 }
 function wearList(raw, lv){
   const look = lookOfRaw(raw, lv);
-  return ['eye','mouth','top','earR','earL','neck','back','fur'].filter(k => look[k]).map(k => `${look[k].it.icon} ${look[k].c.n} ${look[k].it.name}`).join(' · ');
+  return ['eye','mouth','top','earR','earL','face','neck','body','back','fur'].filter(k => look[k]).map(k => `${look[k].it.icon} ${look[k].c.n} ${look[k].it.name}`).join(' · ');
 }
 /* 🐱 마을 탭 고양이를 누르면 아래에서 메뉴 카드: 입은 모습 · 냥이 카드 · 귓속말 · 편지 · 놀러 가기 · 냥 인사 · 일기 */
 let catNow = null;
