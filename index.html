@@ -324,6 +324,11 @@ body.view-mode .tt-all-btn{pointer-events:auto;}
 .ca-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px;}
 .ca-grid button{font-family:inherit;font-size:1.05rem;border:2px solid #E6D9CA;border-radius:12px;background:#fff;padding:8px 4px;cursor:pointer;color:var(--ink);}
 .ca-grid button.out{border-style:dashed;color:#9A8670;background:#F6F1E6;}
+.ca-cell{border:2px solid #E6D9CA;border-radius:12px;background:#fff;padding:4px;display:flex;flex-direction:column;align-items:stretch;gap:2px;}
+.ca-cell.on{border-color:var(--ink);background:#E2DAFF;} .ca-cell.out{border-style:dashed;background:#F6F1E6;color:#9A8670;}
+.ca-grid .ca-cell button{border:0;background:none;padding:2px;font-size:1rem;}
+.ca-cell .ca-ctl{display:flex;align-items:center;justify-content:space-between;gap:4px;} .ca-cell .ca-ctl b{font-size:.95rem;min-width:2.2em;text-align:center;}
+.ca-grid .ca-cell .ca-ctl button{width:30px;height:26px;border:2px solid var(--ink);border-radius:8px;background:#FFF8E0;font-weight:bold;padding:0;} .ca-grid .ca-cell .ca-ctl button:disabled{opacity:.3;cursor:default;}
 .ca-grid button.on{border-color:var(--ink);background:#E2DAFF;}
 .ca-grid button.auto{background:#EEE;color:#999;cursor:default;}
 .pr-sec{margin:10px 0;} .pr-h{font-size:1.05rem;margin-bottom:6px;} .pr-h b{font-weight:normal;background:#FFE58A;border-radius:999px;padding:0 8px;margin-left:4px;}
@@ -1171,7 +1176,7 @@ body.rc-on{padding-top:84px;} body.rc-on #toast{top:96px;}   /* 알림 말풍선
 <div class="overlay" id="cleanAddOv">
   <div class="modal ca-modal"><button type="button" class="modal-x" data-close="cleanAddOv" title="닫기">✕</button>
     <h2>🧹 Cleaning Duty 추가</h2>
-    <div class="form-hint">이름을 누르면 오늘 청소 당번에 <b>넣고 · 빼요</b>. 회색은 EXP·욕설 때문에 자동으로 된 친구예요.<br>↪ 표시는 전날 청소를 안 끝내서(✔ 안 됨) <b>넘어온</b>친구예요. 눌러서 뺄 수 있어요. 실수로 뺐으면 <b>↩</b> 표시를 다시 누르면 돌아와요. 청소를 마치면 Cleaning Duty에서 이름을 눌러 ✔ 해 주세요.</div>
+    <div class="form-hint"><b>＋</b>를 누르면 청소 1번 더(×2 · ×3 …), <b>－</b>를 누르면 1번 빼요. 이름을 눌러도 ＋예요.<br>⚠️ 욕설로 자동 · ↪ 전날 못 해서 넘어옴 · 🧹 선생님이 넣음 · ↩ 뺀 당번(＋로 되돌려요). 청소를 마치면 Cleaning Duty에서 이름을 눌러 ✔ 해 주세요.</div>
     <div class="ca-grid" id="cleanAddGrid"></div></div>
 </div>
 <div class="overlay" id="mhOv">
@@ -2685,22 +2690,28 @@ function openRev(){
 function openCleanAdd(){ renderCleanAdd(); $('cleanAddOv').style.display = 'flex'; }
 function renderCleanAdd(){
   const ds = getTodayStr();
-  $('cleanAddGrid').innerHTML = kids().map(n => { const out = !!((db.cleanDone[ds] || {})['-' + n]), man = cleanManual(n), carry = !out && !man && !cleanBase(n, ds) && isCleaner(n), auto = !out && !man && !carry && isCleaner(n);
-    return `<button type="button" class="${man || carry ? 'on' : ''} ${auto ? 'auto' : ''} ${out ? 'out' : ''}" data-ca="${esc(n)}" ${auto ? 'disabled' : ''} ${carry ? 'title="어제에서 넘어온 당번 · 누르면 빼요"' : out ? 'title="뺀 당번 · 누르면 다시 넣어요"' : ''}>${man ? '🧹 ' : carry ? '↪ ' : out ? '↩ ' : ''}${esc(n)}</button>`; }).join('');
+  $('cleanAddGrid').innerHTML = kids().map(n => { const out = !!((db.cleanDone[ds] || {})['-' + n]), man = cleanManualN(n, ds), carry = out ? 0 : cleanCarryN(n, ds), auto = !out && cleanAuto(n, ds), owed = cleanOwed(n, ds);
+    const tag = out ? '↩ ' : man ? '🧹 ' : carry ? '↪ ' : auto ? '⚠️ ' : '';
+    const why = [auto ? '욕설·EXP 자동 1' : '', carry ? `넘어온 ${carry}` : '', man ? `선생님 ${man}` : ''].filter(Boolean).join(' + ');
+    return `<div class="ca-cell ${owed ? 'on' : ''} ${out ? 'out' : ''}" title="${out ? '뺀 당번 · ＋를 누르면 다시 넣어요' : why || '＋를 누르면 오늘 청소 당번에 넣어요'}"><button type="button" class="ca-n" data-cap="${esc(n)}">${tag}${esc(n)}</button><div class="ca-ctl"><button type="button" data-cam="${esc(n)}" ${owed || out ? '' : 'disabled'} aria-label="빼기">－</button><b>${owed ? '×' + owed : out ? '뺌' : '-'}</b><button type="button" data-cap="${esc(n)}" ${man >= 5 ? 'disabled' : ''} aria-label="더하기">＋</button></div></div>`; }).join('');
 }
-function toggleCleanManual(n){
-  const ds = getTodayStr(); db.cleanDone[ds] = db.cleanDone[ds] || {};
-  if (db.cleanDone[ds]['-' + n]){   // ↩ 실수로 뺀 당번 다시 넣기
-    delete db.cleanDone[ds]['-' + n]; saveDB(); syncOp({ op:'clean', ds, name: '-' + n, v: false }); renderMenuBoard(); renderCleanAdd(); publishPub();
-    showToast(`↩ ${n} 다시 청소 당번에 넣었어요`); return; }
-  if (!cleanManual(n) && !cleanBase(n, ds) && cleanCarry(n, ds)){   // ↪ 넘어온 당번 빼기
-    db.cleanDone[ds]['-' + n] = true; saveDB(); syncOp({ op:'clean', ds, name: '-' + n, v: true }); renderMenuBoard(); renderCleanAdd(); publishPub();
-    showToast(`${n} 넘어온 청소 당번에서 뺐어요`); return; }
-  const k = '+' + n, v = !db.cleanDone[ds][k];
-  if (v) db.cleanDone[ds][k] = true; else delete db.cleanDone[ds][k];
-  saveDB(); syncOp({ op:'clean', ds, name: k, v }); renderMenuBoard(); renderCleanAdd(); publishPub();
-  showToast(v ? `🧹 ${n} 오늘 청소 당번에 넣었어요` : `${n} 청소 당번에서 뺐어요`);
+/* ＋ : 청소 1번 더 (뺀 당번이면 다시 넣기) · － : 선생님이 넣은 것부터 1번 빼고, 없으면 오늘 당번에서 빼요 */
+function cleanSet(ds, key, v){ const dn = db.cleanDone[ds] = db.cleanDone[ds] || {}; if (v) dn[key] = true; else delete dn[key]; syncOp({ op:'clean', ds, name: key, v: !!v }); }
+function cleanPlus(n){
+  const ds = getTodayStr(), dn = db.cleanDone[ds] = db.cleanDone[ds] || {};
+  if (dn['-' + n]){ cleanSet(ds, '-' + n, false); showToast(`↩ ${n} 다시 청소 당번에 넣었어요`); }
+  else { const m = cleanManualN(n, ds); if (m >= 5) return; cleanSet(ds, m === 0 ? '+' + n : '+' + n + '#' + (m + 1), true); showToast(`🧹 ${n} 청소 ×${cleanOwed(n, ds)}`); }
+  saveDB(); renderMenuBoard(); renderCleanAdd(); publishPub();
 }
+function cleanMinus(n){
+  const ds = getTodayStr(), m = cleanManualN(n, ds);
+  if (m > 0) cleanSet(ds, m === 1 ? '+' + n : '+' + n + '#' + m, false);
+  else if (cleanOwed(n, ds) > 0) cleanSet(ds, '-' + n, true);
+  else return;
+  const o = cleanOwed(n, ds); showToast(o ? `🧹 ${n} 청소 ×${o}` : `${n} 오늘 청소 당번에서 뺐어요 (↩ ＋로 되돌려요)`);
+  saveDB(); renderMenuBoard(); renderCleanAdd(); publishPub();
+}
+function toggleCleanManual(n){ cleanPlus(n); }
 /* 📅 시간표 전체 보기 (오늘 · 내일 · 이번 주) — 보기 전용 출석부에서도 열려요 */
 let wkMode = 'today';
 function ttDayItems(d){
@@ -2919,11 +2930,13 @@ function isCleaner(n){ return !isTeacherName(n) && cleanOn(n, getTodayStr()); }
 /* 🧹 청소 당번이 그날 ✔(청소 완료)도 안 되고 빠지지도 않았으면 → 다음 등교일로 그대로 넘어가요 */
 function dayTotalOn(n, ds){ const r = (db.records[ds] || {})[n]; return (r ? Number(r.exp) || 0 : 0) + (db.bonus[ds] || []).filter(b => !b.adm && b.who === n).reduce((s, b) => s + b.exp, 0); }
 const CLEAN_LATE_UNTIL = '2026-12-01';   // 🧹 12/1부터 지각은 청소에 자동으로 안 들어가요 (선생님이 ➕로 직접 넣어요)
-function cleanBase(n, ds){ return (ds < CLEAN_LATE_UNTIL && dayTotalOn(n, ds) < 0) || swearToday(n, ds) || !!((db.cleanDone || {})[ds] || {})['+' + n]; }
+function cleanAuto(n, ds){ return (ds < CLEAN_LATE_UNTIL && dayTotalOn(n, ds) < 0) || swearToday(n, ds); }
+function cleanManualN(n, ds){ const dn = (db.cleanDone || {})[ds] || {}; let k = dn['+' + n] ? 1 : 0; for (let i = 2; i <= 5; i++) if (dn['+' + n + '#' + i]) k++; return k; }   // ➕ 선생님이 넣은 횟수 (×1~×5)
+function cleanBase(n, ds){ return cleanAuto(n, ds) || cleanManualN(n, ds) > 0; }
 function prevClassDay(ds){ const d = parseDate(ds); for (let i = 0; i < 10; i++){ d.setDate(d.getDate() - 1); const k = getTodayStr(d), wd = d.getDay(); if (wd !== 0 && wd !== 6 && db.records[k] && Object.keys(db.records[k]).length) return k; } return ''; }
 /* 🧹 청소는 횟수로 쌓여요: 그날 당번이 되면 1번 + 전날까지 못 한 만큼 넘어와요 (✔ 누를 때마다 1번씩 줄어요 · '이름#2' = 두 번째 ✔) */
 function cleanDoneCnt(n, ds){ const dn = (db.cleanDone || {})[ds] || {}; let k = dn[n] ? 1 : 0; for (let i = 2; i <= 9; i++) if (dn[n + '#' + i]) k++; return k; }
-function cleanOwed(n, ds, depth){ const dn = (db.cleanDone || {})[ds] || {}; if (dn['-' + n]) return 0; return (cleanBase(n, ds) ? 1 : 0) + cleanCarryN(n, ds, depth); }
+function cleanOwed(n, ds, depth){ const dn = (db.cleanDone || {})[ds] || {}; if (dn['-' + n]) return 0; return (cleanAuto(n, ds) ? 1 : 0) + cleanManualN(n, ds) + cleanCarryN(n, ds, depth); }
 function cleanCarryN(n, ds, depth){ if ((depth || 0) > 10) return 0; const p = prevClassDay(ds); if (!p) return 0; return Math.max(0, cleanOwed(n, p, (depth || 0) + 1) - cleanDoneCnt(n, p)); }
 function cleanCarry(n, ds, depth){ return cleanCarryN(n, ds, depth) > 0; }
 function cleanOn(n, ds, depth){ return cleanOwed(n, ds, depth) > 0; }
@@ -8420,7 +8433,7 @@ function bindEvents(){
     const k2 = e.target.closest('[data-stkr]'); if (k2){ strikeSet(k2.dataset.stkr, true); }
   });
   $('ttPanel').addEventListener('click', e => { const c = e.target.closest('.tt-c[data-i]'); if (c && !VIEW) editTtToday(+c.dataset.i); });
-  $('cleanAddGrid').addEventListener('click', e => { const b = e.target.closest('[data-ca]'); if (b && !b.disabled) toggleCleanManual(b.dataset.ca); });
+  $('cleanAddGrid').addEventListener('click', e => { const p = e.target.closest('[data-cap]'), m = e.target.closest('[data-cam]'); if (p && !p.disabled) cleanPlus(p.dataset.cap); else if (m && !m.disabled) cleanMinus(m.dataset.cam); });
   $('weekBody').addEventListener('click', e => {
     const b = e.target.closest('[data-we]'); if (b){ wkEditSave(b.dataset.we); return; }
     const c = e.target.closest('.ed[data-ds]'); if (c) wkCellClick(c);
