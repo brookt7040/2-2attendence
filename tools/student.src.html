@@ -159,7 +159,7 @@ html.agit .nb-edit{display:none;} .nbe-chips{display:flex;flex-wrap:wrap;gap:6px
 .n-item{display:flex;gap:10px;align-items:flex-start;padding:7px 2px;border-bottom:2px dashed #F0E2BC;font-size:1.3rem;line-height:1.45;word-break:keep-all;}
 .n-item:last-child{border-bottom:none;}
 .n-text{flex:1;}
-.n-item.has-d{cursor:pointer;} .n-more{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;width:1.45em;height:1.45em;font-size:.75em;vertical-align:.1em;border:2px solid var(--ink);border-radius:50%;background:#FFF2BF;}
+.n-item.has-d{cursor:pointer;} .n-more{display:inline-block;margin-left:8px;font-size:.62em;font-weight:bold;line-height:1.5;vertical-align:.2em;padding:0 .7em;border:2px solid var(--ink);border-radius:999px;background:#FFD84D;box-shadow:0 2px 0 var(--ink);white-space:nowrap;}
 .nd-body{white-space:pre-wrap;font-size:1.1rem;line-height:1.7;background:#FFFDF6;border:2px dashed #E2D3B5;border-radius:12px;padding:10px 14px;max-height:60vh;overflow-y:auto;}
 .nbe-nrow{border:2px solid #E2D3B5;border-radius:12px;padding:6px;margin-bottom:6px;background:#FFFDF6;} .nbe-nrow input{width:100%;} .nbe-nrow textarea{width:100%;margin-top:4px;min-height:54px;border-style:dashed;}
 .ack{flex:none;border:2px solid var(--ink);border-radius:999px;padding:3px 10px;font-size:.95rem;background:#fff;cursor:pointer;box-shadow:0 2px 0 var(--ink);white-space:nowrap;}
@@ -838,11 +838,11 @@ function lineToHw(L, old){
   return { id: o ? o.id : Date.now() + Math.floor(Math.random() * 1000), subj, text, due };
 }
 function nSplit(t){ t = String(t || ''); const i = t.indexOf('\n'); return i < 0 ? { title: t.trim(), detail: '' } : { title: t.slice(0, i).trim(), detail: t.slice(i + 1).trim() }; }
-const nbeNRow = t => { const n = nSplit(t); return `<div class="nbe-nrow"><input type="text" class="nbe-nt" maxlength="80" placeholder="한 줄 알림" value="${esc(n.title)}"><textarea class="nbe-nd" placeholder="📝 세부내용 (안 써도 돼요 · 쓰면 🔍가 붙어요)">${esc(n.detail)}</textarea></div>`; };
+const nbeNRow = t => { const n = nSplit(t); return `<div class="nbe-nrow"><input type="text" class="nbe-nt" maxlength="80" placeholder="한 줄 알림" value="${esc(n.title)}"><textarea class="nbe-nd" placeholder="📝 세부내용 (안 써도 돼요 · 쓰면 '자세히 ›'가 붙어요)">${esc(n.detail)}</textarea></div>`; };
 function openNbEdit(kind){
   const [title, who] = NBE[kind], T = nbeTeacher(), pub = st.pub || {}, kids = (pub.students || []).map(x => x.name).filter(n => !/(쌤|샘|선생님|교감|교장)$/.test(n));
   let body = '';
-  if (kind === 'notices') body = `<div class="hint">한 칸에 알림 하나 · 제목을 비우면 지워져요 · 세부내용을 쓰면 🔍가 붙어요</div><div id="nbeNotices">${(st.notices.length ? st.notices : ['']).map(nbeNRow).join('')}</div><button type="button" class="btn" id="nbeNAdd">＋ 알림 추가</button>`;
+  if (kind === 'notices') body = `<div class="hint">한 칸에 알림 하나 · 제목을 비우면 지워져요 · 세부내용을 쓰면 "자세히 ›"가 붙어요</div><div id="nbeNotices">${(st.notices.length ? st.notices : ['']).map(nbeNRow).join('')}</div><button type="button" class="btn" id="nbeNAdd">＋ 알림 추가</button>`;
   else if (kind === 'closing') body = `<div class="hint">한 줄에 하나씩 적어요 · 지우면 사라져요</div><textarea id="nbeText" rows="7" style="width:100%;">${esc(st.closing.join('\n'))}</textarea>`;
   else if (kind === 'hw') body = `<div class="hint">한 줄에 하나: <b>과목 | 내용 | 마감</b>(예: 과학 | 수행평가 | 12/1) · 마감은 비워도 돼요</div><textarea id="nbeText" rows="8" style="width:100%;">${esc((st.hw || []).map(hwToLine).join('\n'))}</textarea>`;
   else if (kind === 'meal') body = `<div class="hint">오늘 급식만 · 한 줄에 메뉴 하나</div><textarea id="nbeText" rows="8" style="width:100%;">${esc((st.meal || {})[todayStr()] || '')}</textarea>`;
@@ -1557,7 +1557,7 @@ function render(){
   document.body.classList.toggle('nb-t', nbeTeacher());   // ✏️ 고치기는 선생님 화면에만
   $('noticeList').innerHTML = st.notices.length ? st.notices.map((t, i) => {
     const n = nSplit(t);   // 📢 첫 줄 = 제목 · 다음 줄부터 = 세부내용 (🔍 누르면 크게)
-    return `<div class="n-item${n.detail ? ' has-d' : ''}"${n.detail ? ` data-ndet="${i}"` : ''}><span>🐾</span><span class="n-text">${esc(n.title)}${n.detail ? '<span class="n-more" title="세부내용 보기">🔍</span>' : ''}</span></div>`;   // '확인했어요' 버튼은 없어요
+    return `<div class="n-item${n.detail ? ' has-d' : ''}"${n.detail ? ` data-ndet="${i}"` : ''}><span>🐾</span><span class="n-text">${esc(n.title)}${n.detail ? '<span class="n-more" title="세부내용 보기">자세히 ›</span>' : ''}</span></div>`;   // '확인했어요' 버튼은 없어요
   }).join('') : '<div class="empty">알림이 없어요</div>';
   renderMealHw(); renderSummary(fresh);
   $('closingList').innerHTML = st.closing.length ? st.closing.map((t, i) => `<div class="n-item"><span class="num">${i + 1}</span><span class="n-text">${esc(t)}</span></div>`).join('') : '<div class="empty">아직 종례 내용이 없어요</div>';
