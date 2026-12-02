@@ -1022,7 +1022,7 @@ function claimRemote_() {
 function rcodeCfg_() {
   let c = {}; try { c = JSON.parse(props_().getProperty('rcode') || '{}') || {}; } catch (e) {}
   if (!c.secret) { c.secret = Utilities.getUuid(); props_().setProperty('rcode', JSON.stringify(c)); }
-  return { on: c.on !== false, start: c.start || '08:00', end: c.end || '09:00', step: Math.max(1, Number(c.step) || 5), secret: c.secret };
+  return { on: c.on !== false, start: c.start || '08:00', end: c.end || '08:50', step: Math.max(1, Number(c.step) || 5), secret: c.secret };
 }
 function hmMin_(t) { const p = String(t || '0:0').split(':'); return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0); }
 function rcodeSlot_(cfg) { const m = hmMin_(Utilities.formatDate(new Date(), 'Asia/Seoul', 'HH:mm')), s = hmMin_(cfg.start), e = hmMin_(cfg.end); return m < s || m >= e ? -1 : Math.floor((m - s) / cfg.step); }

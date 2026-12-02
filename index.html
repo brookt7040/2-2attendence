@@ -943,7 +943,7 @@ body.view-mode .mh-side.empty{display:none !important;}
 #bootOv.hide{opacity:0;pointer-events:none;}
 #tbSwitch{position:fixed;right:10px;bottom:10px;z-index:19980;padding:6px 12px;border:2.5px solid #5B4636;border-radius:14px;background:#FFF8EC;color:#5B4636;font-size:.95rem;text-decoration:none;box-shadow:0 3px 0 rgba(91,70,54,.35);}
 #rcodeBar{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:19990;display:flex;align-items:center;gap:14px;padding:6px 22px;border:3px solid #2B1B4F;border-top:0;border-radius:0 0 20px 20px;background:linear-gradient(90deg,#B388FF,#7CF2C9);color:#2B1B4F;box-shadow:0 5px 0 rgba(43,27,79,.35);white-space:nowrap;}
-body.rc-on{padding-top:84px;}   /* 원격 출석 코드가 떠 있으면 화면을 아래로 내려서 공지 수정 버튼을 가리지 않게 */
+body.rc-on{padding-top:84px;} body.rc-on #toast{top:96px;}   /* 알림 말풍선이 코드 띠에 가리지 않게 */   /* 원격 출석 코드가 떠 있으면 화면을 아래로 내려서 공지 수정 버튼을 가리지 않게 */
 #rcodeBar .rc-t{font-size:1.05rem;font-weight:bold;} #rcodeBar .rc-n{font-size:.85rem;opacity:.8;}
 #rcodeBar .rc-c{display:flex;gap:5px;} #rcodeBar .rc-c i{font-style:normal;font-size:2rem;line-height:1;background:#FFFFFF;border:3px solid #2B1B4F;border-radius:10px;padding:2px 8px;box-shadow:0 3px 0 #2B1B4F;}
 
@@ -2602,10 +2602,15 @@ function LD(icon, title, sub, cls){ return `<div class="${cls || 'ldBox'}"><div 
 window.LD = LD;
 /* 🔢 원격 출석 코드 (교실 출석부 맨 위 · 학생용 출석부에는 안 떠요) — Code.gs 의 rcodeAt_ 와 같은 계산 */
 let rcode = null; try { rcode = JSON.parse(localStorage.getItem('nyangRcode') || 'null'); } catch(e){}
-function rcodeCfg(){ const c = rcode || {}; return { on: c.on !== false, start: c.start || '08:00', end: c.end || '09:00', step: Math.max(1, Number(c.step) || 5), secret: c.secret || '' }; }
+function rcodeCfg(){ const c = rcode || {}; return { on: c.on !== false, start: c.start || '08:00', end: c.end || '08:50', step: Math.max(1, Number(c.step) || 5), secret: c.secret || '' }; }
 function rcHash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return (h % 100000) / 100000; }
 function rcMin(t){ const p = String(t || '0:0').split(':'); return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0); }
 function rcodeTick(){
+  /* ⏰ 원격 출석 코드는 8:50에 끝나요 (한 번만: 예전 기본값 9:00 → 8:50) */
+  if (!VIEW && sync.url && rcode && rcode.secret && !localStorage.getItem('nyangRc850')){
+    try { localStorage.setItem('nyangRc850', '1'); } catch(e){}
+    if ((rcode.end || '09:00') === '09:00'){ const c = (({ on, start, end, step }) => ({ on, start, end, step }))(rcodeCfg()); c.end = '08:50'; rcode = Object.assign({}, rcode, { end: '08:50' }); try { localStorage.setItem('nyangRcode', JSON.stringify(rcode)); } catch(e){} syncOp({ op:'rcodeSet', cfg: c }); }
+  }
   const bar = $('rcodeBar'); if (!bar) return;
   const c = rcodeCfg(), now = new Date(), m = now.getHours() * 60 + now.getMinutes(), s0 = rcMin(c.start), e0 = rcMin(c.end);
   if (VIEW || !c.on || !c.secret || m < s0 || m >= e0){ bar.style.display = 'none'; document.body.classList.remove('rc-on'); return; }
@@ -4677,7 +4682,7 @@ async function saveAdminData(){
   db.mainTitle = $('mainTitleInput').value.trim() || DEFAULT_TITLE;
   db.students = students;
   db.lateTimeSetting = late;
-  { const c = { on: $('rcOnInput').checked, start: $('rcStartInput').value || '08:00', end: $('rcEndInput').value || '09:00', step: Number($('rcStepInput').value) || 5 };
+  { const c = { on: $('rcOnInput').checked, start: $('rcStartInput').value || '08:00', end: $('rcEndInput').value || '08:50', step: Number($('rcStepInput').value) || 5 };
     if (JSON.stringify(c) !== JSON.stringify((({ on, start, end, step }) => ({ on, start, end, step }))(rcodeCfg()))){ rcode = Object.assign({}, rcode || {}, c); try { localStorage.setItem('nyangRcode', JSON.stringify(rcode)); } catch(e){} if (sync.url) syncOp({ op:'rcodeSet', cfg: c }); } }
   { const times = parseTtTimes($('ttTimesInput').value), subj = {};
     for (let d = 1; d <= 5; d++) subj[d] = $('ttSubj' + d).value.split(/[,，\s]+/).map(x => x.trim()).filter(Boolean).slice(0, 10);
