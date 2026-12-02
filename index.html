@@ -2940,7 +2940,8 @@ function cleanOwed(n, ds, depth){ const dn = (db.cleanDone || {})[ds] || {}; if 
 function cleanCarryN(n, ds, depth){ if ((depth || 0) > 10) return 0; const p = prevClassDay(ds); if (!p) return 0; return Math.max(0, cleanOwed(n, p, (depth || 0) + 1) - cleanDoneCnt(n, p)); }
 function cleanCarry(n, ds, depth){ return cleanCarryN(n, ds, depth) > 0; }
 function cleanOn(n, ds, depth){ return cleanOwed(n, ds, depth) > 0; }
-function cleanLeft(n){ const ds = getTodayStr(); return Math.max(0, cleanOwed(n, ds) - cleanDoneCnt(n, ds)); }
+function cleanLeft(n){ if (VIEW) return viewClean.includes(n) ? Math.max(1, +viewCleanCnt[n] || 1) : 0;   // 📺 학생용 출석부: 서버가 계산한 남은 횟수를 그대로 써요 (이 기기엔 어제 기록이 없어서 직접 세면 틀려요)
+  const ds = getTodayStr(); return Math.max(0, cleanOwed(n, ds) - cleanDoneCnt(n, ds)); }
 function cleanChip(n){ const left = cleanLeft(n), done = left === 0; return `<button type="button" class="clean-chip cw-${cleanWhy(n)} ${done ? 'done' : ''}" data-clean="${esc(n)}" title="${done ? '✔ 다 했어요 · 누르면 1번 되돌려요' : `청소 ${left}번 남았어요 · 누르면 1번 했어요`}">${done ? '✔ ' : ''}${esc(n)}${left >= 2 ? `<span class="cx">×${left}</span>` : ''}</button>`; }
 function flipCard(card){
   if (card.classList.contains('flipping')) return;
@@ -8542,7 +8543,7 @@ function bootDone(ok){
   o.classList.add('hide'); setTimeout(() => o.remove(), 400);
 }
 /* 👀 보기 전용 (학생 페이지 → 출석부 보러가기): 서버에서 오늘 출석만 받아 와서 보여줘요. 아무것도 바꾸지 않아요 */
-let viewCode = '', viewExp = {}, viewClean = [];
+let viewCode = '', viewExp = {}, viewClean = [], viewCleanCnt = {};
 async function viewFetch(code){
   let cid = ''; try { cid = localStorage.getItem('nyangCid') || ''; if (!cid){ cid = Math.random().toString(36).slice(2, 12); localStorage.setItem('nyangCid', cid); } } catch(e){}
   const r = await fetch(`${VIEW.api}?board=1&gate=${encodeURIComponent(code)}&cid=${cid}&t=${Date.now()}`, { redirect:'follow' });
@@ -8559,7 +8560,7 @@ function viewApply(j){
   if (j.late) db.lateTimeSetting = j.late;
   if (j.tiers) db.expTiers = j.tiers;
   db.notices = j.notices || []; db.closing = j.closing || []; db.urgent = (j.urgent || []).join('\n'); db.meal = j.meal || {}; db.hw = Array.isArray(j.hw) ? j.hw : []; db.mealEn = j.mealEn || null; db.menuPick = Array.isArray(j.menuPick) ? j.menuPick : []; renderMHSide(); if (window.NyLock) NyLock.reload(j.reload);
-  viewClean = Array.isArray(j.clean) ? j.clean : []; viewEpoch = Number(j.epoch) || 0; viewPunish = j.punish || {}; viewCleanWhy = j.cleanWhy || {}; viewSleep = j.sleep || null; sleepTick();
+  viewClean = Array.isArray(j.clean) ? j.clean : []; viewEpoch = Number(j.epoch) || 0; viewPunish = j.punish || {}; viewCleanWhy = j.cleanWhy || {}; viewCleanCnt = j.cleanCnt || {}; viewSleep = j.sleep || null; sleepTick();
   if (j.timetable) db.timetable = j.timetable;
   db.bubbleCfg = j.bubble || null; $('mascotBubble').dataset.k = ''; renderAdminBubble();
   applyTitle(); renderNotices(); renderGrid(); updateStatsBoard(); renderUrgent(); renderLadder(); renderMenuBoard();
