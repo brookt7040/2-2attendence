@@ -74,30 +74,9 @@
       const go = async () => { const v = inp.value.trim(); if (!v) return; msg.textContent = '확인 중…'; const r = await NyLock.teacherPass(v); inp.value = ''; if (r === true){ msg.textContent = '👑 통과! 이 기기는 30일 동안 자유롭게 들어와요'; host.classList.remove('open'); if (onOk) onOk(); } else msg.textContent = r; };
       host.querySelector('.nyl-trow button').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
     },
-    sleepIn(cfg, d){
-      if (!cfg || !cfg.on || !cfg.start || !cfg.end) return false;
-      d = d || new Date();
-      const k = new Date(d.getTime() + 9 * 3600000);   // 🇰🇷 기기 시간대가 달라도(예: UTC) 늘 한국 시각으로 봐요
-      const t = `${String(k.getUTCHours()).padStart(2, '0')}:${String(k.getUTCMinutes()).padStart(2, '0')}`;
-      return cfg.start < cfg.end ? (t >= cfg.start && t < cfg.end) : (t >= cfg.start || t < cfg.end);
-    },
-    /* 💤 잠자는 화면 (선생님 통과한 기기는 안 떠요) */
-    sleep(cfg, on){
-      lastSleep = { cfg, on };
-      let o = document.getElementById('sleepOv');
-      if (!on || NyLock.isTeacher()){ if (o) o.classList.remove('on'); return; }
-      css();
-      if (!o){
-        o = document.createElement('div'); o.id = 'sleepOv';
-        o.innerHTML = `<div class="nyl-stars"></div><div class="nyl-cat"><img src="icons/hana-sleep.png" alt=""><span class="nyl-z">Z</span><span class="nyl-z b">z</span></div><h2><span>💤 하나는 지금</span> <span>자는 중이에요</span></h2><p id="sleepMsg"></p><div class="nyl-tw-host"></div>`;
-        document.body.appendChild(o);
-        NyLock.teacherUI(o.querySelector('.nyl-tw-host'), () => { o.classList.remove('on'); if (gateOpen()) location.reload(); });
-      }
-      const c = cfg || {};
-      const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
-      o.querySelector('#sleepMsg').innerHTML = c.end ? `<span>${esc(c.end)}에 다시 만나요! 🌙</span> <span>(${esc(c.start)} ~ ${esc(c.end)}에는 쉬어요)</span>` : '<span>조금 뒤에 다시 만나요! 🌙</span>';
-      o.classList.add('on');
-    },
+    /* 💤 접속 금지 시간 기능은 없앴어요 (예전 화면이 불러도 아무것도 안 잠가요) */
+    sleepIn(){ return false; },
+    sleep(){ const o = document.getElementById('sleepOv'); if (o) o.remove(); },
     refresh(){ if (lastSleep) NyLock.sleep(lastSleep.cfg, lastSleep.on); },
     /* 🔄 모든 기기 새로고침 알림: 서버가 정한 시각(1분 뒤)까지 세다가 새로고침 */
     reload(info){

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>냥냥 마을 · 학생용</title>
-<script src="lock.js?v=36"></script>
+<script src="lock.js?v=37"></script>
 <style>
 @font-face{font-family:'NeoDunggeunmo';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.3/NeoDunggeunmo.woff') format('woff');font-weight:normal;font-style:normal;}
 :root{
@@ -981,7 +981,6 @@ async function sosSend(){
 async function studentCall(op, extra){
   const body = Object.assign({ action:'student', name: me.name, pin: me.pin, op, where: current }, extra || {});
   const j = await api(API, { method:'POST', body: JSON.stringify(body) });
-  if (j && j.error === 'sleep'){ sleepCfgNow = j.sleep || sleepCfgNow; sleepShow(sleepCfgNow || { start:'', end:'' }, true); }
   if (j && j.error === 'penalty'){ if (me) me.penalty = j.penalty; showPenalty('penalty', j.penalty || {}); renderPenBar(); return Object.assign({}, j, { ok: false }); }
   if (j && j.strike){ if (me) me.penalty = j.strike; setTimeout(() => { showPenalty('bad', j.strike); renderPenBar(); }, 400); }
   return j;
@@ -1011,8 +1010,7 @@ function placeClosing(){
   if (!subPicked.notice && subNow.notice !== 'all') showSub('notice', 'all');   // 처음엔 🗂️ 전체 (종례가 맨 위)
 }
 setInterval(placeClosing, 30000);
-function sleepTick(){ const t = me && /(쌤|샘|선생님|교감|교장)$/.test(me.name); if (t && window.NyLock && !NyLock.isTeacher()) NyLock.setTeacher(30); sleepShow(sleepCfgNow, !t && !!window.NyLock && NyLock.sleepIn(sleepCfgNow, new Date())); }
-setInterval(sleepTick, 5000);
+function sleepTick(){}   // 💤 접속 금지 시간 기능은 없앴어요
 
 /* 🟢 지금 접속 중 (마스터 관리자 · 선생님만) */
 const PRES_WHERE = { notice:'알림', village:'마을', me:'내 고양이', coin:'냥코인', admin:'관리', login:'학생 화면', chatPull:'대화', chatSend:'대화', move:'마을', act:'마을', emote:'마을', askList:'학생 화면', askSend:'질문·건의', coins:'냥코인', status:'내 고양이', look:'꾸미기', profile:'내 고양이', hana:'마을' };

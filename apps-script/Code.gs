@@ -29,7 +29,7 @@ const CLOSING_SHEET = '종례';
 const MEETING_SHEET = '학급회의';
 const URGENT_SHEET = '중요공지', URGENT_HEADER = '📌 중요 공지 (A2칸부터 한 줄에 하나 · 비우면 내려가요)';
 const CLOSING_HEADER = '📋 종례 — A2칸부터 한 줄에 하나씩 적으세요 (종례하기 화면에 자동 반영)';
-const API_VERSION = 67;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
+const API_VERSION = 68;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
 const COIN_SHEET = '냥코인', COIN_HEADER = ['번호', '시간', '이름', '코인', '내용', '구분', '중복키'];
 const REQ_SHEET = '신청', REQ_HEADER = ['번호', '시간', '이름', '종류', '항목', '코인', '상태', '처리 시간', '항목ID'];
 const EMOTES = ['👋', '💛', '😂', '😮', '🎉', '😭', '👍', '🐾', '💤', '🎣', '💧', '😺', '📸', '🙋', '✋'];
@@ -384,7 +384,7 @@ function publicState_(map) {
   };
 }
 /* 💤 접속 금지 시간 (선생님이 설정) */
-function sleepCfg_() { try { return JSON.parse(props_().getProperty('sleepCfg') || 'null'); } catch (e) { return null; } }
+function sleepCfg_() { return null; }   // 💤 접속 금지 시간 기능은 없앴어요
 function sleepNow_() {
   const s = sleepCfg_(); if (!s || !s.on || !s.start || !s.end) return false;
   const t = Utilities.formatDate(new Date(), 'Asia/Seoul', 'HH:mm');
@@ -940,7 +940,6 @@ function handleStudentCore_(body) {
   const name = String(body.name || '');
   const chk = checkStudent_(name, body.pin);
   if (!chk.ok) return chk;
-  if (!isTeacherName_(name) && sleepNow_()) return { ok: false, error: 'sleep', sleep: sleepCfg_() };   // 💤 하나가 자는 시간
   { const off = featGate_(name, String(body.op || ''));
     if (off) { if (['buy', 'equipHouse', 'missionReq', 'missionPick', 'missionCancel', 'game', 'buyFurn', 'roomSave', 'relocate'].indexOf(body.op) >= 0) { const r0 = studentCoins_(name, { op: 'coins' }) || {}; r0.error = 'off'; r0.off = off; return r0; } return { ok: true, error: 'off', off: off }; } }
   { const g = textGuard_(name, body); if (g) return g; }
