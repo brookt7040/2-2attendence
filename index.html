@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>2-2 냥냥 출석 아일랜드</title>
-<script src="lock.js?v=37"></script>
+<script src="lock.js?v=38"></script>
 <script src="snd.js?v=1"></script>
 <style>
 @font-face{
@@ -1484,6 +1484,8 @@ body.rc-on{padding-top:84px;} body.rc-on #toast{top:96px;}   /* 알림 말풍선
       <div class="row"><span>🚪 <b>출석부 입장 코드</b> · 출석부를 처음 열 때 물어봐요 (우리 반만 알려 주세요 · 비워 두면 안 물어봐요)</span><input type="text" id="accessCodeInput" maxlength="12" style="width:130px;" autocomplete="off"> <button type="button" class="btn" id="gateTestBtn" style="font-size:.85rem;padding:4px 10px;background:#fff;">🚪 입장 화면 시험해 보기</button> <button type="button" class="btn" id="gateResetBtn" style="font-size:.85rem;padding:4px 10px;background:#FFD6E0;">🔒 모두 다시 입력하게 하기</button></div>
       <div class="row"><span>🔄 <b>모든 기기 새로고침</b> · 코드를 바꾼 뒤 눌러요. 모든 화면에 알림이 뜨고 <b>1분 뒤</b> 새로고침돼요</span><span><button type="button" class="btn" id="reloadAllBtn" style="font-size:.85rem;padding:4px 10px;background:#FFF2BF;">🔄 모든 기기 새로고침</button> <button type="button" class="btn" id="reloadCancelBtn" style="font-size:.85rem;padding:4px 10px;background:#fff;display:none;">✋ 취소</button></span></div>
       <div class="row"><span>⏳ 한 번 들어오면 다시 안 묻는 시간</span><span><input type="number" id="accessHoursInput" min="1" max="12" style="width:70px;"> 시간</span></div>
+      <div class="row" style="margin-top:12px;"><span>💤 <b>접속 금지 시간</b> · 학생용 출석부·알림·커뮤니티·미션·실험실·대화·안내가 잠겨요<br><small style="color:var(--ink-soft);">관리자 출석부는 안 잠겨요 · 잠긴 화면의 <b>👑 선생님</b>에 마스터 비번을 넣으면 그 기기는 30일 동안 통과</small></span></div>
+      <div class="row"><label><input type="checkbox" id="sleepOnInput"> 사용</label><span><input type="time" id="sleepStartInput"> 부터 <input type="time" id="sleepEndInput"> 까지</span></div>
     </div>
 
     <div class="section">
@@ -2539,7 +2541,7 @@ function strikeSet(name, reset){
 /* 💤 접속 금지 시간: 하나가 자는 시간에는 화면이 잠겨요 */
 /* 💤 하나가 자는 시간: 학생용 출석부(보기 화면)만 잠겨요. 관리자 출석부는 늘 열려 있어요 · 화면 모양은 lock.js */
 let viewSleep = null;
-function sleepTick(){}   // 💤 접속 금지 시간 기능은 없앴어요
+function sleepTick(){ if (window.NyLock) NyLock.sleep(viewSleep, !!VIEW && NyLock.sleepIn(viewSleep, nowD())); }
 if (window.NyLock) NyLock.api = () => VIEW ? VIEW.api : (sync && sync.url) || '';
 /* 👑 비밀 버튼: 학생용 출석부에서 Notice를 5번 연달아 누르면 관리자 비밀번호 → 관리자 출석부 */
 let swTaps = [];
@@ -4677,6 +4679,7 @@ function openAdminUI(){
   TIER_FIELDS.forEach(k => $(k).value = db.expTiers[k]);
   $('sfxInput').checked = !!db.sfx;
   $('accessCodeInput').value = db.accessCode || ''; $('accessHoursInput').value = db.accessHours || 3;
+  { const sl = db.sleep || {}; $('sleepOnInput').checked = !!sl.on; $('sleepStartInput').value = sl.start || '22:00'; $('sleepEndInput').value = sl.end || '07:00'; }
   $('adminPinInput').value = db.adminPin || ''; $('subPinInput').value = db.subPin || ''; $('latePinInput').value = db.latePin || ''; $('mealPinInput').value = db.mealPin || '';
   $('menuInput').value = db.menu.map(m => `${m.name}, ${m.exp}`).join('\n');
   const ac = db.alarmConfig;
@@ -4751,7 +4754,7 @@ async function saveAdminData(){
   db.subPin = $('subPinInput').value.trim(); db.latePin = $('latePinInput').value.trim(); db.mealPin = $('mealPinInput').value.trim();
   db.accessCode = $('accessCodeInput').value.trim(); db.accessHours = Math.min(12, Math.max(1, parseInt($('accessHoursInput').value, 10) || 3));
   if (db.accessCode) gatePass(db.accessCode);   // 지금 이 기기는 바로 통과
-  db.sleep = null;
+  db.sleep = { on: $('sleepOnInput').checked, start: $('sleepStartInput').value || '22:00', end: $('sleepEndInput').value || '07:00' }; sleepTick();
   db.level = Object.assign({}, db.level, { max: lvMax, start: lvStart });
   db.menu = parseMenu($('menuInput').value);
   let vol = parseInt($('alarmVolumeInput').value, 10); if (isNaN(vol)) vol = 80;
@@ -7001,7 +7004,7 @@ function openVillage(opts){
     box(720, 830, 90, 36, '#BFE3FF', 18); ctx.fillStyle = '#8CC8FF'; ctx.beginPath(); ctx.ellipse(765, 834, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
     box(1060, 820, 150, 80, '#D9CCFF', 14); ctx.fillStyle = '#F6E3B4'; ctx.fillRect(1074, 830, 122, 18);
     emoji('🧶', 960, 720 + Math.sin(t / 500) * 4, 30); emoji('🐭', 1010, 780, 22); emoji('🐟', 560, 740, 24);
-    const sleep = false;   // 💤 하나 낮잠·밤잠 없앴어요
+    const sleep = false;   // 마을 하나는 안 재워요 (접속 금지 시간엔 어차피 못 들어와요)
     hana.homeX = 800; hana.homeY = 560;
     drawHanaAt(800, 560 + Math.sin(t / 700) * 2, 160, 1, t, sleep);
     if (hana.bubble && hana.bubble.until > Date.now()) bubble(hana.bubble.text, 800, 380, false);
@@ -7156,7 +7159,7 @@ function openVillage(opts){
       if (d <= sp){ hana.x = hana.tx; hana.y = hana.ty; hana.tx = null; }
       else { hana.x += dx / d * sp; hana.y += dy / d * sp; hana.walking = true; if (Math.abs(dx) > 1) hana.face = dx > 0 ? 1 : -1; }
     }
-    const sleep = false;   // 💤 하나 낮잠·밤잠 없앴어요
+    const sleep = false;   // 마을 하나는 안 재워요
     drawHanaAt(hana.x, hana.y - (hana.walking ? Math.abs(Math.sin(t / 110)) * 4 : 0), 88, hana.face, t, sleep);
     if (hana.bubble && hana.bubble.until > now) bubble(hana.bubble.text, hana.x, hana.y - 96, false);
   }
@@ -8557,7 +8560,7 @@ function viewApply(j){
   if (j.late) db.lateTimeSetting = j.late;
   if (j.tiers) db.expTiers = j.tiers;
   db.notices = j.notices || []; db.closing = j.closing || []; db.urgent = (j.urgent || []).join('\n'); db.meal = j.meal || {}; db.hw = Array.isArray(j.hw) ? j.hw : []; db.mealEn = j.mealEn || null; db.menuPick = Array.isArray(j.menuPick) ? j.menuPick : []; renderMHSide(); if (window.NyLock) NyLock.reload(j.reload);
-  viewClean = Array.isArray(j.clean) ? j.clean : []; viewEpoch = Number(j.epoch) || 0; viewPunish = j.punish || {}; viewCleanWhy = j.cleanWhy || {}; viewCleanCnt = j.cleanCnt || {}; viewSleep = j.sleep || null; sleepTick();
+  viewClean = Array.isArray(j.clean) ? j.clean : []; viewEpoch = Number(j.epoch) || 0; viewPunish = j.punish || {}; viewCleanWhy = j.cleanWhy || {}; viewCleanCnt = j.cleanCnt || {}; if (window.NyLock) NyLock.setNow(j.now); viewSleep = j.sleep || null; sleepTick();
   if (j.timetable) db.timetable = j.timetable;
   db.bubbleCfg = j.bubble || null; $('mascotBubble').dataset.k = ''; renderAdminBubble();
   applyTitle(); renderNotices(); renderGrid(); updateStatsBoard(); renderUrgent(); renderLadder(); renderMenuBoard();
@@ -8566,6 +8569,7 @@ function viewApply(j){
 async function viewGate(){
   bootDone();
   /* 💤 입장 코드보다 '하나 자는 중'이 먼저: 코드 없이도 받을 수 있는 잠자는 시간 설정을 먼저 받아요 */
+  if (!viewSleep) try { const r = await fetch(`${VIEW.api}?guide=1&t=${Date.now()}`, { redirect:'follow' }), g = await r.json(); if (g && window.NyLock) NyLock.setNow(g.now); if (g && g.sleep){ viewSleep = g.sleep; sleepTick(); } } catch(e){}
   showGate(async v => {
     try { const j = await viewFetch(v); if (!j.ok) return j.error === 'slow' ? '너무 많이 틀렸어요. 1분 뒤에 다시 해 주세요' : '❌ 코드가 달라요'; viewCode = v; viewEpoch = Number(j.epoch) || 0; gatePass(v, j.hours); viewApply(j); return true; }
     catch(e){ return '연결이 안 돼요'; }
