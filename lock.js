@@ -77,7 +77,8 @@
     sleepIn(cfg, d){
       if (!cfg || !cfg.on || !cfg.start || !cfg.end) return false;
       d = d || new Date();
-      const t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      const k = new Date(d.getTime() + 9 * 3600000);   // 🇰🇷 기기 시간대가 달라도(예: UTC) 늘 한국 시각으로 봐요
+      const t = `${String(k.getUTCHours()).padStart(2, '0')}:${String(k.getUTCMinutes()).padStart(2, '0')}`;
       return cfg.start < cfg.end ? (t >= cfg.start && t < cfg.end) : (t >= cfg.start || t < cfg.end);
     },
     /* 💤 잠자는 화면 (선생님 통과한 기기는 안 떠요) */
