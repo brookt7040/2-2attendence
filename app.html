@@ -103,7 +103,7 @@ function sndShow(){ if (!window.NySnd) return; const s = NySnd.state(), b = docu
   b.title = s.muted ? (s.inClass && !s.manual ? '수업 중이라 소리가 꺼져 있어요 · 누르면 이번 시간만 켜요' : '소리 꺼짐 · 누르면 켜요') : (s.inClass ? '이번 시간만 소리 켜 둠 · 누르면 꺼요' : '소리 켜짐 · 누르면 이번 쉬는 시간 동안 꺼요'); }
 document.getElementById('sndBtn').onclick = () => { if (!window.NySnd) return; const s = NySnd.toggle(); sndShow(); };
 sndShow(); setInterval(sndShow, 10000); addEventListener('storage', e => { if (e.key === 'nyangClass' || e.key === 'nyangSndOv') sndShow(); });
-document.getElementById('reloadBtn').onclick = () => { const f = frames[curTab]; if (f){ const t0 = curTab; tabLoad(t0); f.addEventListener('load', () => tabLoadDone(t0), { once: true }); f.src = fresh(SRC[curTab]); } const b = document.getElementById('reloadBtn'); b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin'); };
+document.getElementById('reloadBtn').onclick = () => { if (verNew) return verApply(); const f = frames[curTab]; if (f){ const t0 = curTab; tabLoad(t0); f.addEventListener('load', () => tabLoadDone(t0), { once: true }); f.src = fresh(SRC[curTab]); } const b = document.getElementById('reloadBtn'); b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin'); };
 document.querySelector('.bar').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); });
 addEventListener('message', e => { if (e.origin !== location.origin) return; const d = e.data || {}; if (d.nyang === 'go' && SRC[d.tab]) show(d.tab); });
 /* 🐱 출석부 고양이 메뉴 → 대화 · 아지트로 이어 주기 */
@@ -116,6 +116,23 @@ addEventListener('message', e => { if (e.origin !== location.origin) return; con
   const fresh0 = !frames[to]; show(to); if (fresh0) frames[to].addEventListener('load', () => setTimeout(go, 800), { once: true }); else go(); });
 show(q.get('tab') || 'board');   // 처음엔 늘 출석부 (입장 코드 → 출석부)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* 🔄 새 버전 자동 반영: 아이폰 홈 화면 앱은 껐다 켜도 예전 화면을 그대로 들고 있어서,
+   앱 껍데기(app.html)·학생 화면·출석부 파일이 바뀌었으면 다시 열 때 통째로 새로고침해요 */
+const VER_FILES = ['app.html', 'student.html', 'index.html', 'lock.js'];
+let verBase = null, verNew = false, verBusy = false;
+async function verSig(){
+  const hs = await Promise.all(VER_FILES.map(async f => { const r = await fetch(f + '?vchk=' + Date.now(), { cache:'no-store' }); if (!r.ok) throw 0; const t = await r.text(); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h + ':' + t.length; }));
+  return hs.join('|');
+}
+async function verCheck(){
+  if (verBusy || !navigator.onLine) return; verBusy = true;
+  try { const s = await verSig(); if (verBase === null) verBase = s; else if (s !== verBase) verNew = true; } catch(e){}
+  verBusy = false;
+}
+function verApply(){ const u = new URL(location.href); u.searchParams.set('tab', curTab); location.replace(u.toString()); }
+setTimeout(verCheck, 3000); setInterval(() => { if (!document.hidden) verCheck(); }, 10 * 60000);
+document.addEventListener('visibilitychange', async () => { if (document.hidden) return; if (verNew) return verApply(); await verCheck(); if (verNew) verApply(); });
+addEventListener('pageshow', e => { if (e.persisted) verCheck().then(() => { if (verNew) verApply(); }); });
 /* 💬 대화 팝업: 처음부터 숨겨서 열어 두고(안 읽은 수를 받으려고), 칩을 누르면 보여요 */
 const chatF = document.createElement('iframe'); chatF.src = fresh('student.html?only=chat&api=' + encodeURIComponent(API)); chatF.title = 'chat'; document.getElementById('chatBody').appendChild(chatF);
 function chatToggle(open, room){
