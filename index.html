@@ -4906,7 +4906,18 @@ const SYNC_KEY = 'nyangSync_v1';
 let sync = { url:'', v:-1, queue:[], last:0, ok:null, err:'', hasClosing:null, api:0, key:'', needKey:false, pubHash:'', tname:'', tpin:'', apin:'' };
 let serverPinSet = [], serverAcks = {}, serverAsksOpen = 0, serverReqOpen = 0;
 let syncBusy = false;
-function loadSync(){ try { Object.assign(sync, JSON.parse(localStorage.getItem(SYNC_KEY)) || {}); } catch(e){} sync.ok = null; }
+function loadSync(){ try { Object.assign(sync, JSON.parse(localStorage.getItem(SYNC_KEY)) || {}); } catch(e){} sync.ok = null; staleDrop(); }
+/* 🧹 오래 못 올라간 변경 정리: 이 기기가 며칠 꺼져 있다 켜지면, 예전 상태로 서버를 덮어쓰지 않게
+   통째로 바꾸는 변경(설정·공지·명단 등)은 버리고, 코인·보너스처럼 쌓이는 것만 올려요 */
+const SYNC_REPLACE = ['config', 'pub', 'import', 'urgent', 'meal', 'hw', 'featSet', 'setPins', 'rcodeSet', 'strikeSet', 'look', 'village'];
+const SYNC_KEEP_OLD = ['coinAdd', 'bonusAdd', 'bonusDel', 'noteAdd', 'noteDel', 'setKey'];
+let staleDropped = 0;
+function staleDrop(){
+  if (!Array.isArray(sync.queue) || !sync.queue.length) return;
+  const lim = Date.now() - 6 * 3600000, n0 = sync.queue.length;
+  sync.queue = sync.queue.filter(o => o && (SYNC_KEEP_OLD.includes(o.op) || (o.at && o.at > lim)));
+  staleDropped = n0 - sync.queue.length; if (staleDropped) saveSync();
+}
 function saveSync(){ localStorage.setItem(SYNC_KEY, JSON.stringify({ url:sync.url, v:sync.v, queue:sync.queue, last:sync.last, api:sync.api, key:sync.key, pubHash:sync.pubHash, tname:sync.tname, tpin:sync.tpin, apin:sync.apin })); }
 /* 서버에 보내는 선생님 확인: 교사 열쇠 또는 'OO쌤' 계정 */
 function authOf(){ return sync.apin ? { apin: sync.apin } : sync.key ? { key: sync.key } : (sync.tname && sync.tpin ? { tmode: true, name: sync.tname, pin: sync.tpin } : { key: '' }); }
@@ -4988,6 +4999,8 @@ function rosterIsDefault(){ return !db.students.length || db.students.every(n =>
 function syncOp(op){
   if (!sync.url) return;
   if ((op.op === 'config' || op.op === 'pub' || op.op === 'import') && rosterIsDefault()) return;
+  op.at = Date.now();
+  if (SYNC_REPLACE.includes(op.op) && op.op !== 'look') sync.queue = sync.queue.filter(o => o.op !== op.op);   // 통째로 바꾸는 건 마지막 것만 있으면 돼요
   sync.queue.push(op); saveSync();
   clearTimeout(syncOp.t); syncOp.t = setTimeout(flushSync, 300);
 }
@@ -5005,14 +5018,19 @@ async function syncFetch(url, opts, ms){
     return j;
   } finally { clearTimeout(tm); }
 }
+let flushBusy = false;
 async function flushSync(){
-  if (!sync.url || !sync.queue.length) return;
-  const ops = sync.queue.slice();
+  if (!sync.url || !sync.queue.length || flushBusy) return;
+  flushBusy = true;
+  const ops = sync.queue.slice(0, 40);   // 한 번에 40개씩 (많이 쌓여도 시간 초과로 막히지 않게)
+  let next = false;
   try {
     await syncFetch(sync.url, { method:'POST', body: JSON.stringify(Object.assign({ ops }, authOf())) });
-    sync.queue.splice(0, ops.length); saveSync();
-    await pullSync();
+    sync.queue = sync.queue.filter(o => !ops.includes(o)); saveSync();   // 보낸 것만 빼요 (보내는 사이 새로 생긴 건 남겨요)
+    next = true;
   } catch(e){ sync.ok = false; sync.err = e.message; updateSyncUI(); }
+  flushBusy = false;
+  if (next){ if (sync.queue.length) setTimeout(flushSync, 200); else await pullSync(); }
 }
 let pendingRemoteRender = false;
 async function pullSync(force){
@@ -8622,7 +8640,7 @@ function init(){
       viewStart(); gateCheckTimer(); return;
     }
     loadDB();
-    loadSync();
+    loadSync(); if (staleDropped) setTimeout(() => showToast(`🧹 오래 못 올라간 변경 ${staleDropped}개는 버리고 서버 최신으로 맞췄어요`), 1500);
     if (sync.apin && !/[?&](tboard|tback)=1/.test(location.search)) $('backView').style.display = 'block';   // 앱 안에서는 오른쪽 아래 👀 버튼 하나만 (tbSwitch)
     if (db.accessCode && !gateOk(db.accessCode) && !(window.NyLock && NyLock.isTeacher())) setTimeout(() => showGate(async v => { if (v === db.accessCode){ gatePass(v); return true; } return '❌ 코드가 달라요'; }), 50);
     gateCheckTimer();
