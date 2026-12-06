@@ -4909,9 +4909,9 @@ let syncBusy = false;
 function loadSync(){ try { Object.assign(sync, JSON.parse(localStorage.getItem(SYNC_KEY)) || {}); } catch(e){} sync.ok = null; staleDrop(); }
 /* 🧹 오래 못 올라간 변경 정리: 이 기기가 며칠 꺼져 있다 켜지면, 예전 상태로 서버를 덮어쓰지 않게
    통째로 바꾸는 변경(설정·공지·명단 등)은 버리고, 코인·보너스처럼 쌓이는 것만 올려요 */
-const SYNC_REPLACE = ['config', 'pub', 'import', 'urgent', 'meal', 'hw', 'featSet', 'setPins', 'rcodeSet', 'strikeSet', 'look', 'village'];
+const SYNC_REPLACE = ['config', 'pub', 'import', 'urgent', 'hw', 'featSet', 'rcodeSet'];   // 통째로 바꾸는 것만 (학생별·날짜별 변경은 넣지 마요)
 const SYNC_KEEP_OLD = ['coinAdd', 'bonusAdd', 'bonusDel', 'noteAdd', 'noteDel'];
-let staleDropped = 0;
+let staleDropped = 0, pulledOnce = false;
 function staleDrop(){
   if (!Array.isArray(sync.queue) || !sync.queue.length) return;
   const lim = Date.now() - 6 * 3600000, n0 = sync.queue.length;
@@ -4999,8 +4999,10 @@ function rosterIsDefault(){ return !db.students.length || db.students.every(n =>
 function syncOp(op){
   if (!sync.url) return;
   if ((op.op === 'config' || op.op === 'pub' || op.op === 'import') && rosterIsDefault()) return;
+  /* 🛡 켜자마자(서버에서 최신을 받기 전) 이 기기의 예전 설정으로 서버를 덮지 않게: 첫 받기 전 설정·공개 정보 올리기는 건너뛰어요 */
+  if (!pulledOnce && (op.op === 'config' || op.op === 'pub' || op.op === 'featSet')) return;
   op.at = Date.now();
-  if (SYNC_REPLACE.includes(op.op) && op.op !== 'look') sync.queue = sync.queue.filter(o => o.op !== op.op);   // 통째로 바꾸는 건 마지막 것만 있으면 돼요
+  if (SYNC_REPLACE.includes(op.op)) sync.queue = sync.queue.filter(o => o.op !== op.op);   // 통째로 바꾸는 건 마지막 것만 있으면 돼요
   sync.queue.push(op); saveSync();
   clearTimeout(syncOp.t); syncOp.t = setTimeout(flushSync, 300);
 }
@@ -5043,6 +5045,7 @@ async function pullSync(force){
       ? await syncFetch(sync.url, { method:'POST', body: JSON.stringify(Object.assign({ action:'pull', since, remoteOk: true }, authOf())) })
       : await syncFetch(`${sync.url}?since=${since}&t=${Date.now()}`);
     if (j && j.now) setClockSkew(j.now, pullT0, Date.now());
+    if (j) pulledOnce = true;   // 서버와 한 번 맞췄어요 → 이제부터 설정을 올려도 돼요
     if (sync.api < 3 && j.api >= 3){ sync.api = j.api; saveSync(); syncBusy = false; return pullSync(true); }   // 시트 코드가 새 버전으로 바뀌었어요
     sync.needKey = !!j.needKey;
     if (j.api && j.api > sync.api){ sync.api = j.api; saveSync(); }
