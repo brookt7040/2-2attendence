@@ -29,7 +29,7 @@ const CLOSING_SHEET = '종례';
 const MEETING_SHEET = '학급회의';
 const URGENT_SHEET = '중요공지', URGENT_HEADER = '📌 중요 공지 (A2칸부터 한 줄에 하나 · 비우면 내려가요)';
 const CLOSING_HEADER = '📋 종례 — A2칸부터 한 줄에 하나씩 적으세요 (종례하기 화면에 자동 반영)';
-const API_VERSION = 73;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
+const API_VERSION = 74;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
 const COIN_SHEET = '냥코인', COIN_HEADER = ['번호', '시간', '이름', '코인', '내용', '구분', '중복키'];
 const REQ_SHEET = '신청', REQ_HEADER = ['번호', '시간', '이름', '종류', '항목', '코인', '상태', '처리 시간', '항목ID'];
 const EMOTES = ['👋', '💛', '😂', '😮', '🎉', '😭', '👍', '🐾', '💤', '🎣', '💧', '😺', '📸', '🙋', '✋'];
@@ -664,7 +664,8 @@ function handlePost_(body, auth) {
           Object.keys(f.won || {}).forEach(function (k) { const v = Math.max(0, Math.round(Number(f.won[k]) || 0)); if (v) won[String(k).slice(0, 40)] = v; });
           const ds = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : ''; };
           try { CacheService.getScriptCache().remove('fundB'); } catch (e) {}
-          props_().setProperty('fund', JSON.stringify({ on: !!f.on, start: ds(f.start), end: ds(f.end), cap: Math.max(0, Math.round(Number(f.cap) || 0)), goal: Math.max(0, Math.round(Number(f.goal) || 0)), won: won }));
+          const ov0 = fundCfg_().capOv || {};
+          props_().setProperty('fund', JSON.stringify({ capOv: ov0, on: !!f.on, start: ds(f.start), end: ds(f.end), cap: Math.max(0, Math.round(Number(f.cap) || 0)), goal: Math.max(0, Math.round(Number(f.goal) || 0)), won: won }));
           break; }
         case 'limitSet': {   // ⏱ 횟수 제한 — 기능 스위치와 같은 보호
           const cur = Number(props_().getProperty('limRev') || 0);
@@ -994,10 +995,15 @@ function migrateV72_() {
     props_().setProperty('mig:v72', '1'); bump_();
   } catch (e) { console.log('mig72 ' + e); } finally { lock.releaseLock(); }
 }
+/* 🔧 v73 한 번만: 💰 이벤트 기간 동안 ✍️ 학습태도 서명 · 💌 칭찬편지 인원 제한 풀기, 📱 앱 켜 놓기는 1명 */
+function migrateV73_() {
+  if (props_().getProperty('mig:v73') === '1') return;
+  try { const c = fundCfg_(); c.capOv = { d_attitude: 0, d_praise: 0, d_board: 1 }; props_().setProperty('fund', JSON.stringify(c)); props_().setProperty('mig:v73', '1'); bump_(); } catch (e) {}
+}
 function handleStudentCore_(body) {
-  if (props_().getProperty('migAll') !== '72') {   // 🔧 한 번만 하는 정리들 (다 끝나면 이 한 줄만 확인해요)
-    migrateV64_(); migrateV66_(); migrateV66b_(); migrateV66c_(); migrateV72_();
-    if (['mig:v64', 'mig:v66', 'mig:v66b', 'mig:v66c', 'mig:v72'].every(function (k) { return props_().getProperty(k) === '1'; })) props_().setProperty('migAll', '72');
+  if (props_().getProperty('migAll') !== '73') {   // 🔧 한 번만 하는 정리들 (다 끝나면 이 한 줄만 확인해요)
+    migrateV64_(); migrateV66_(); migrateV66b_(); migrateV66c_(); migrateV72_(); migrateV73_();
+    if (['mig:v64', 'mig:v66', 'mig:v66b', 'mig:v66c', 'mig:v72', 'mig:v73'].every(function (k) { return props_().getProperty(k) === '1'; })) props_().setProperty('migAll', '73');
   }
   propsGc_();
   const name = String(body.name || '');
@@ -2405,7 +2411,12 @@ function backupAll_() {
 function economy_(map) {
   const e0 = (map.config && map.config.economy) || { missions: [], shop: [], game: {} }, f = feat_();
   const e = Object.assign({}, e0, { locked: { missions: featOff_('missions', f) || featOff_('coin', f), shop: featOff_('shop', f) || featOff_('coin', f) }, game: Object.assign({}, e0.game || {}, { on: !featOff_('game', f) && !featOff_('coin', f) }) });
-  (e.missions || []).forEach(function (m) { const f = MISSION_FLOW_[m.id]; if (f) { if (m.flow === undefined) m.flow = f.flow; if (m.cap === undefined && f.cap) m.cap = f.cap; } if (m.flow === 'menu') delete m.cap; });   // 🇺🇸 급식 번역은 인원 제한 없이
+  (e.missions || []).forEach(function (m) { const f = MISSION_FLOW_[m.id]; if (f) { if (m.flow === undefined) m.flow = f.flow; if (m.cap === undefined && f.cap) m.cap = f.cap; } if (m.flow === 'menu') delete m.cap; });  
+  try {   // 💰 적립금 이벤트 기간에만: 미션 성공 인원(선착) 바꾸기 (0 = 제한 없음) · 원래 설정은 그대로 두고 복사본만 바꿔요
+    const fc = fundCfg_(), ov = fc.capOv || {}, t = todayStr_();
+    if (fc.on && fc.start && fc.end && t >= fc.start && t <= fc.end && Object.keys(ov).length)
+      e.missions = (e.missions || []).map(function (m) { if (!Object.prototype.hasOwnProperty.call(ov, m.id)) return m; const c = Object.assign({}, m), n = Number(ov[m.id]) || 0; if (n > 0) c.cap = n; else delete c.cap; return c; });
+  } catch (err) {} // 🇺🇸 급식 번역은 인원 제한 없이
   return e;
 }
 /* 🎯 미션 종류: 고른 뒤 어떻게 끝나는지 (sign 서명 · praise 칭찬편지 · appon 그날 첫 터치 출석 · eng 영어 80점 · allon 반 전체 제시간 · allon3 주 3일 · good 바른 한 주 · diary 일기장 5일 · cafe 스터디카페 3일 · locker 사물함 가위바위보 · teacher 선생님이 줌) */
