@@ -29,7 +29,7 @@ const CLOSING_SHEET = '종례';
 const MEETING_SHEET = '학급회의';
 const URGENT_SHEET = '중요공지', URGENT_HEADER = '📌 중요 공지 (A2칸부터 한 줄에 하나 · 비우면 내려가요)';
 const CLOSING_HEADER = '📋 종례 — A2칸부터 한 줄에 하나씩 적으세요 (종례하기 화면에 자동 반영)';
-const API_VERSION = 71;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
+const API_VERSION = 72;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
 const COIN_SHEET = '냥코인', COIN_HEADER = ['번호', '시간', '이름', '코인', '내용', '구분', '중복키'];
 const REQ_SHEET = '신청', REQ_HEADER = ['번호', '시간', '이름', '종류', '항목', '코인', '상태', '처리 시간', '항목ID'];
 const EMOTES = ['👋', '💛', '😂', '😮', '🎉', '😭', '👍', '🐾', '💤', '🎣', '💧', '😺', '📸', '🙋', '✋'];
@@ -126,6 +126,7 @@ function doPost(e) {
     if (body.action === 'stuCfg') return out_({ ok: true, cfg: stuCfg_(), strikes: strikes_() });
     if (body.action === 'asks') return out_({ ok: true, asks: readAsks_(function () { return true; }) });
     if (body.action === 'coins') return out_(teacherCoins_());
+    if (body.action === 'fund') { const c = fundCfg_(), f = fundCalc_(readCoins_(), c), mp = readRows_().map; return out_({ ok: true, cfg: c, per: f.per, raw: f.raw, total: f.total, kids: kidNames_(mp), missions: (economy_(mp).missions || []).map(function (m) { return { id: m.id, name: m.name, cat: m.cat }; }) }); }
     if (body.action === 'overview') { try { return out_(overview_(body.name ? String(body.name) : '')); } catch (e) { return out_({ ok: false, error: String((e && e.message) || e).slice(0, 200) }); } }   // 📊 현황표 · 👤 한 명 자세히
     if (body.action === 'story') return out_(storyView_('선생님'));
     if (body.action === 'menuTr') return out_({ ok: true, list: menuTrList_() });
@@ -658,6 +659,12 @@ function handlePost_(body, auth) {
           const cur = Number(props_().getProperty('featRev') || 0);
           if (o.rev === undefined || Number(o.rev) !== cur) { result.stale = 'feat'; break; }
           props_().setProperty('feat', JSON.stringify(o.features || {})); props_().setProperty('featRev', String(cur + 1)); result.featRev = cur + 1; bump_(); break; }
+        case 'fundSet': {   // 💰 적립금 이벤트 설정
+          const f = o.fund || {}, won = {};
+          Object.keys(f.won || {}).forEach(function (k) { const v = Math.max(0, Math.round(Number(f.won[k]) || 0)); if (v) won[String(k).slice(0, 40)] = v; });
+          const ds = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : ''; };
+          props_().setProperty('fund', JSON.stringify({ on: !!f.on, start: ds(f.start), end: ds(f.end), cap: Math.max(0, Math.round(Number(f.cap) || 0)), goal: Math.max(0, Math.round(Number(f.goal) || 0)), won: won }));
+          break; }
         case 'limitSet': {   // ⏱ 횟수 제한 — 기능 스위치와 같은 보호
           const cur = Number(props_().getProperty('limRev') || 0);
           if (o.rev === undefined || Number(o.rev) !== cur) { result.stale = 'limit'; break; }
@@ -937,10 +944,48 @@ function migrateV64_() {
     props_().setProperty('mig:v64', '1');
   } catch (e) {} finally { lock.releaseLock(); }
 }
+/* 💰 학급비 적립금 이벤트: 정해진 미션을 성공하면 1인 최대 cap원까지 학급비로 모여요 (실제 돈은 선생님이 학급비로)
+   따로 장부를 쓰지 않고, 냥코인 기록의 미션 성공(m:…)에서 날짜·미션별 금액으로 계산해요 → 미션 취소(↩)하면 저절로 빠져요 */
+const FUND_DEF_ = { on: false, start: '', end: '', cap: 2000, goal: 50000, won: {} };
+function fundCfg_() { let c = {}; try { c = JSON.parse(props_().getProperty('fund') || '{}') || {}; } catch (e) {} c = Object.assign({}, FUND_DEF_, c); c.won = c.won || {}; return c; }
+function fundCalc_(rows, c) {
+  const per = {}, raw = {}; let total = 0;
+  if (!c.start || !c.end) return { per: per, raw: raw, total: 0 };
+  const undone = {}; rows.forEach(function (r) { if (/^undo:/.test(r.key)) undone[r.key.slice(5)] = 1; });
+  rows.forEach(function (r) {
+    if (!/^m:/.test(r.key) || r.amt <= 0 || undone[String(r.id)] || isTeacherName_(r.name)) return;
+    const d = String(r.t).slice(0, 10); if (d < c.start || d > c.end) return;
+    const w = Number(c.won[r.key.split(':')[1]]) || 0; if (w <= 0) return;
+    raw[r.name] = (raw[r.name] || 0) + w; per[r.name] = Math.min(Number(c.cap) || 0, raw[r.name]);
+  });
+  Object.keys(per).forEach(function (k) { total += per[k]; });
+  return { per: per, raw: raw, total: total };
+}
+function fundPub_(rows, name) {
+  const c = fundCfg_(); if (!c.on) return null;
+  const f = fundCalc_(rows, c), t = todayStr_();
+  return { start: c.start, end: c.end, cap: Number(c.cap) || 0, goal: Number(c.goal) || 0, won: c.won, total: f.total, mine: f.per[name] || 0, live: t >= c.start && t <= c.end, ended: t > c.end };
+}
+/* 🔧 v72 한 번만: 💰 12/9~12/15 학급비 적립금 이벤트 설정 + 🏅 상장 제작 미션 없애기 */
+function migrateV72_() {
+  if (props_().getProperty('mig:v72') === '1') return;
+  let lock; try { lock = LockService.getScriptLock(); lock.waitLock(15000); } catch (e) { return; }
+  try {
+    if (props_().getProperty('mig:v72') === '1') return;
+    if (!props_().getProperty('fund')) props_().setProperty('fund', JSON.stringify({ on: true, start: '2026-12-09', end: '2026-12-15', cap: 2000, goal: 50000,
+      won: { d_attitude: 500, d_praise: 500, d_board: 500, d_word: 500, d_read: 1000, d_story: 200, w_photo: 1000, w_menu: 700, w_daily: 500, w_study: 2000 } }));
+    const db = readRows_(), eco = (db.map.config || {}).economy;
+    if (eco && (eco.missions || []).some(function (m) { return m.id === 's_award'; })) {
+      eco.missions = eco.missions.filter(function (m) { return m.id !== 's_award'; });
+      eco.rev = (Number(eco.rev) || 0) + 1; writeRows_(db, ['config']); cacheDrop_(['v:pub']);
+    }
+    props_().setProperty('mig:v72', '1'); bump_();
+  } catch (e) { console.log('mig72 ' + e); } finally { lock.releaseLock(); }
+}
 function handleStudentCore_(body) {
-  if (props_().getProperty('migAll') !== '66c') {   // 🔧 한 번만 하는 정리들 (다 끝나면 이 한 줄만 확인해요)
-    migrateV64_(); migrateV66_(); migrateV66b_(); migrateV66c_();
-    if (['mig:v64', 'mig:v66', 'mig:v66b', 'mig:v66c'].every(function (k) { return props_().getProperty(k) === '1'; })) props_().setProperty('migAll', '66c');
+  if (props_().getProperty('migAll') !== '72') {   // 🔧 한 번만 하는 정리들 (다 끝나면 이 한 줄만 확인해요)
+    migrateV64_(); migrateV66_(); migrateV66b_(); migrateV66c_(); migrateV72_();
+    if (['mig:v64', 'mig:v66', 'mig:v66b', 'mig:v66c', 'mig:v72'].every(function (k) { return props_().getProperty(k) === '1'; })) props_().setProperty('migAll', '72');
   }
   propsGc_();
   const name = String(body.name || '');
@@ -3170,7 +3215,7 @@ function studentCoins_(name, body) {
       claimed: rows.filter(function (r) { return r.name === name && r.key; }).map(function (r) { return r.key; }),
       undone: (function () { const u = {}; rows.forEach(function (r) { if (r.name === name && /^undo:/.test(r.key)) u[r.key.slice(5)] = 1; }); return rows.filter(function (r) { return u[r.id]; }).map(function (r) { return r.key; }); })(),
       picks: picksOf_(name), periods: { day: missionDay_(), week: missionWeek_() }, paid: paid, tax: tax, ban: T || !banOf_(name) ? null : (function () { let l = []; try { l = JSON.parse(props_().getProperty('banlog:' + todayStr_()) || '[]'); } catch (e) {} return l.filter(function (x) { return x.n === name; }).slice(-1)[0] || { at: '' }; })(),
-      capUsed: capUsed_(eco), locker: lockerView_(name), tt: (map.config && map.config.timetable) || null, kids: kidNames_(map)
+      capUsed: capUsed_(eco), fund: fundPub_(rows, name), locker: lockerView_(name), tt: (map.config && map.config.timetable) || null, kids: kidNames_(map)
     };
   } finally { lock.releaseLock(); }
 }

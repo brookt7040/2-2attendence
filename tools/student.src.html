@@ -264,6 +264,11 @@ textarea{width:100%;padding:10px;font-size:1.1rem;border:3px solid var(--ink);bo
 .ms{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:2px dashed #F0E2BC;font-size:1.05rem;}
 .ms .nm{flex:1;line-height:1.35;}
 .ms .cn{white-space:nowrap;color:#C98000;}
+.fd-tag{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:#E9F8EE;color:#1F8A5F;border:1.5px solid #8FD1A6;font-size:.85em;}
+.fd-box{margin:8px 0 10px;padding:10px 12px;border:2.5px solid var(--ink);border-radius:14px;background:linear-gradient(180deg,#FFF9E6,#FFF1C9);}
+.fd-box .fd-t{font-weight:bold;font-size:1.05rem;} .fd-box .fd-t small{font-weight:normal;opacity:.75;}
+.fd-bar{height:14px;border:2px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden;margin:6px 0 4px;} .fd-bar i{display:block;height:100%;background:linear-gradient(90deg,#FFD84D,#FF9F43);}
+.fd-me{font-size:.92rem;} .fd-me .fd-bar{height:9px;margin:3px 0 0;} .fd-me .fd-bar i{background:linear-gradient(90deg,#8FD1A6,#3FB47A);}
 .ms button,.shop-item button{border:2px solid var(--ink);border-radius:10px;padding:4px 10px;font-size:.92rem;cursor:pointer;background:var(--y);box-shadow:0 2px 0 var(--ink);white-space:nowrap;font-family:inherit;}
 .ms button.ms-x{background:#F3EEE6;color:#8A7563;font-size:.78rem;padding:2px 7px;box-shadow:none;border-width:1.5px;}
 .ms .st{font-size:.85rem;color:var(--ink-soft);white-space:nowrap;}
@@ -2117,6 +2122,7 @@ function renderCoin(){
   const box = $('coinBox'); if (!box) return;
   if (!me){ box.innerHTML = '<div class="box" style="text-align:center;"><div class="box-head">🐾 냥코인</div><p>🔑 로그인하면 미션·상점·게임을 이용할 수 있어요</p></div>'; return; }
   if (!coin){ box.innerHTML = LD('🎯', '미션 불러오는 중', '오늘의 미션을 가져오고 있어요'); return; }
+  const FD = coin.fund || null;   // 💰 학급비 적립금 이벤트
   const eco = coin.economy, claimed = new Set(coin.claimed || []), pend = new Set((coin.reqs || []).filter(r => r.status === '대기' && r.type === '미션').map(r => r.itemId));
   const picks = coin.picks || { d:{ ids:[] }, w:{ ids:[] } }, lim = eco.pickLimit || { daily: 3, weekly: 3 };
   const groups = [['daily', '☀️ 오늘의 미션', 'd', lim.daily, '매일 아침 7시에 새로 골라요'], ['weekly', '📅 이번 주 미션', 'w', lim.weekly, '매주 월요일 아침 7시에 새로 골라요']];
@@ -2147,7 +2153,7 @@ function renderCoin(){
         : capFull ? '<span class="st">🔒 마감</span>' : full ? '<span class="st">🔒</span>' : `<button type="button" class="pick-btn" data-mpick="${m.id}">🎯 고르기</button>`;
       const canCancel = !got && !undone && !CLASS_TXT[m.flow] && (picked || pend.has(m.id));
       const right2 = canCancel ? right + `<button type="button" class="ms-x" data-mcancel="${m.id}" title="취소">취소</button>` : right;
-      return `<div class="ms ${picked ? 'picked' : ''} ${!picked && !CLASS_TXT[m.flow] && m.flow !== 'teacher' && (full || capFull) ? 'dim' : ''}"><span class="nm">${picked ? '🎯 ' : ''}${esc(m.name)}${meta.subj ? ` <span class="prog">📚 ${esc(meta.subj)}</span>` : ''}${capTxt}</span><span class="cn">+${m.coins}🐾 +${m.exp != null ? m.exp : Math.round(m.coins / 2)}✨</span>${right2}</div>`;
+      return `<div class="ms ${picked ? 'picked' : ''} ${!picked && !CLASS_TXT[m.flow] && m.flow !== 'teacher' && (full || capFull) ? 'dim' : ''}"><span class="nm">${picked ? '🎯 ' : ''}${esc(m.name)}${meta.subj ? ` <span class="prog">📚 ${esc(meta.subj)}</span>` : ''}${capTxt}</span><span class="cn">+${m.coins}🐾 +${m.exp != null ? m.exp : Math.round(m.coins / 2)}✨${FD && FD.live && Number(FD.won[m.id]) > 0 && FD.mine < FD.cap ? `<span class="fd-tag">💰+${Number(FD.won[m.id]).toLocaleString('ko-KR')}원</span>` : ''}</span>${right2}</div>`;
     };
     const CLS = { allon:1, allon3:1, good:1 };   // 🔽 고를 수 없는 건(반 전체 · 선생님이 줌 · 이미 받음 · 자리 없음) 아래로
     const rank = m => { const per = periodS(m.limit), got = per && claimed.has(`m:${m.id}:${me.name}:${per}`); if (mine.includes(m.id)) return 0; if (got || CLS[m.flow] || m.flow === 'teacher' || (!m.flow && !m.req && !m.auto) || full) return 2; return 1; };
@@ -2181,7 +2187,7 @@ function renderCoin(){
       <div class="coin-big">${coinText()} 🐾</div>${coin.unlimited ? '<div class="hint">선생님은 냥코인 무제한!</div>' : ''}
       <div class="coin-actions"><button type="button" class="btn btn-mint" id="coinVillage">🏘️ 마을로</button><button type="button" class="btn btn-y" id="coinGame">🎮 게임 광장</button></div>
       <div class="hint" style="text-align:center;margin-top:6px;">게임 시간: ${hoursText(g)} · 하루 ${g.daily}판</div></div>
-    <div class="box ${LKm ? 'lockbox' : ''}"><div class="box-head pink">📋 미션</div><button type="button" class="ms-rule ms-rule-top" data-mrule>규칙</button>${LKm ? lockNote : ''}${msHtml}</div>
+    <div class="box ${LKm ? 'lockbox' : ''}"><div class="box-head pink">📋 미션</div><button type="button" class="ms-rule ms-rule-top" data-mrule>규칙</button>${LKm ? lockNote : ''}${fundBox(FD)}${msHtml}</div>
     <div class="box ${LKs ? 'lockbox' : ''}" id="shopBoxC"><div class="box-head mint">🛒 상점</div>${LKs ? lockNote : ''}
       <div class="shop-tabs">${[['mega', '📢 확성기'], ['cat', '🐱 고양이'], ['village', '🏘️ 마을'], ['coupon', '🎟 쿠폰'], ['goods', '🎁 아이템']].filter(([k]) => k !== 'mega' || tickerCfg.mega).map(([k, l]) => `<button type="button" data-stab="${k}" class="${shopTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${shopTab === 'village' ? `<div class="shop-tabs sub">${[['house', '🏠 집'], ['furn', '🛋 가구'], ['skin', '🧱 벽지·바닥'], ['decor', `🌷 정원 (${(inv.decor || []).length}/4)`], ['special', '✨ 칭호']].map(([k, l]) => `<button type="button" data-ssub="${k}" class="${shopSub === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
@@ -2303,7 +2309,7 @@ function setAsStudent(on, quiet){
 addEventListener('message', e => { if (e.origin === location.origin && (e.data || {}).nyang === 'asStudent') setAsStudent(!!e.data.on, true); });
 function tOff(quiet){ viewAsStudent = false; sessionStorage.removeItem('nyangAsStudent'); $('asStuBar').style.display = 'none'; tKey = ''; tAuthByLogin = false; localStorage.removeItem(TKEY); sessionStorage.removeItem(TKEY); document.querySelector('.tab-t').style.display = 'none'; document.documentElement.classList.remove('t-on'); if (current === 'admin') showTab('notice'); if (!quiet) toast('선생님 모드를 껐어요'); }
 /* 👑 관리 탭: 📮 소통 · 🎮 학생 앱 · 🛟 안전 (출석부·EXP·냥코인·비번·백업은 관리자 출석부 🖥) */
-const T_GROUPS = [['mis', '🎯 미션', [['creq', '✅ 신청 · 승인'], ['eco', '✏️ 미션 · 상점 편집'], ['story', '📸 시내T 스토리']]],   // 🎯 미션 칸에서만 보여요
+const T_GROUPS = [['mis', '🎯 미션', [['creq', '✅ 신청 · 승인'], ['fund', '💰 적립금'], ['eco', '✏️ 미션 · 상점 편집'], ['story', '📸 시내T 스토리']]],   // 🎯 미션 칸에서만 보여요
   ['rpg', '🐾 RPG', [['ovw', '📊 현황'], ['feat', '🎛️ 기능 스위치'], ['limit', '⏱ 횟수 제한'], ['cgive', '🎁 지급'], ['cbal', '💰 잔액 · 기록'], ['xp', '✨ 학생 EXP']]],
   ['msg', '📮 소통', [['ask', '🚨 신고·연락'], ['chat', '💬 대화']]],
   ['app', '🎮 학생 앱', [['stucfg', '⚙️ 화면 설정'], ['show', '📢 마을 게시물'], ['free', '⏰ 쉬는 시간']]],
@@ -2312,6 +2318,18 @@ const T_MIS = () => document.documentElement.classList.contains('only-mis');
 const tGroups = () => T_GROUPS.filter(g => (g[0] === 'mis') === T_MIS());   // 미션 칸 = 🎯 미션 관리만 · 커뮤니티 = 나머지
 const T_TABS = T_GROUPS.flatMap(g => g[2]);
 const tGroupOf = k => (tGroups().find(g => g[2].some(x => x[0] === k)) || tGroups()[0]);
+/* 💰 학급비 적립금 이벤트 상자 (미션 위) */
+function fundBox(f){
+  if (!f) return '';
+  const W = v => (Number(v) || 0).toLocaleString('ko-KR') + '원', md = d => String(d || '').slice(5).replace('-', '/').replace(/^0/, '').replace('/0', '/');
+  const pct = f.goal ? Math.min(100, Math.round(f.total / f.goal * 100)) : 0, mp = f.cap ? Math.min(100, Math.round(f.mine / f.cap * 100)) : 0;
+  const when = f.ended ? '끝났어요 · 고마워요!' : f.live ? `${md(f.start)} ~ ${md(f.end)}` : `${md(f.start)}부터 시작해요`;
+  const isT = !!(typeof coin !== 'undefined' && coin && coin.unlimited);
+  return `<div class="fd-box"><div class="fd-t">💰 학급비 모으기 이벤트 <small>${when}</small></div>
+    <div class="hint" style="margin:2px 0;">💰 표시 미션을 성공하면 우리 반 학급비가 쌓여요 → 학급 행사에 써요!</div>
+    <div>우리 반 <b>${W(f.total)}</b> / ${W(f.goal)}</div><div class="fd-bar"><i style="width:${pct}%"></i></div>
+    ${isT ? '' : `<div class="fd-me">내가 모은 돈 <b>${W(f.mine)}</b> / ${W(f.cap)}${f.mine >= f.cap ? ' · 🎉 다 채웠어요!' : ''}<div class="fd-bar"><i style="width:${mp}%"></i></div></div>`}</div>`;
+}
 function tKids(){ return ((st.pub && st.pub.students) || []).map(x => x.name).filter(n => !/(쌤|샘|선생님|교감|교장)$/.test(n)); }
 async function tLoad(){
   if (!tGroups().some(g => g[2].some(x => x[0] === tTab))) tTab = T_MIS() ? 'creq' : 'ovw';   // 관리 첫 화면 = 🐾 RPG · 📊 현황
@@ -2698,6 +2716,6 @@ function bootDone(ok){
 })();
 </script>
 <script src="pad.js?v=5"></script>
-<script src="rpgadmin.js?v=13"></script>
+<script src="rpgadmin.js?v=14"></script>
 </body>
 </html>

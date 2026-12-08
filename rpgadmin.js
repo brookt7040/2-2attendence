@@ -15,13 +15,14 @@ const howDef = m => (typeof MISSION_HOW !== 'undefined' && (MISSION_HOW[m.id] ||
 const sgn = v => (v > 0 ? '+' : '') + v;
 const ops = async (list, msg) => { const j = await tCall({ ops: list }); if (!j || j.ok === false){ toast('저장하지 못했어요'); return null; } if (msg) toast(msg); return j; };
 
-RA.TABS = [['ovw', '📊 현황'], ['feat', '🎛️ 기능 스위치'], ['limit', '⏱ 횟수 제한'], ['creq', '✅ 신청 · 미션'], ['cgive', '🎁 지급'], ['cbal', '💰 잔액 · 기록'], ['eco', '✏️ 미션 · 상점'], ['xp', '✨ 학생 EXP']];
+RA.TABS = [['fund', '💰 적립금'], ['ovw', '📊 현황'], ['feat', '🎛️ 기능 스위치'], ['limit', '⏱ 횟수 제한'], ['creq', '✅ 신청 · 미션'], ['cgive', '🎁 지급'], ['cbal', '💰 잔액 · 기록'], ['eco', '✏️ 미션 · 상점'], ['xp', '✨ 학생 EXP']];
 RA.load = async function(tab){
   const D = RA.data;
   if (tab === 'feat' || tab === 'eco' || tab === 'cgive'){ const j = await tCall({ action:'ecoGet' }); D.eco = j.economy || null; D.feat = j.feat || {}; D.featRev = j.featRev; D.ecoOk = j.ok !== false && 'economy' in j; }
   if (tab === 'creq' || tab === 'cgive' || tab === 'cbal') D.coins = await tCall({ action:'coins' });
   if (tab === 'xp' || tab === 'cgive') D.xp = await tCall({ action:'expInfo' });
   if (tab === 'limit') D.lim = await tCall({ action:'limits' });
+  if (tab === 'fund') D.fund = await tCall({ action:'fund' });
   if (tab === 'ovw'){ D.ovw = await tCall({ action:'overview' }); if (RA.ovOne) D.ovOne = await tCall({ action:'overview', name: RA.ovOne }); }
 };
 /* ⏱ 횟수 제한: 0 = 무제한 · 빈칸 = 기본값 · 학생별 막기/한도 · 오늘 하루 이벤트(전부 무제한) */
@@ -115,6 +116,7 @@ RA.html = function(tab){
   const D = RA.data, kids = tKids();
   if (tab === 'limit') return limHtml();
   if (tab === 'ovw') return ovwHtml();
+  if (tab === 'fund') return fundHtml();
   if (tab === 'feat'){
     if (!D.ecoOk) return old();
     const f = D.feat || {};
@@ -205,6 +207,34 @@ function xpToday(x){
   return `<div class="box ra"><div class="box-head">📜 오늘 반 전체 EXP <small>학생별 · 이유별</small></div>${rows.length ? rows.map(([n, v]) => `<div class="ra-row"><span><b>${esc(n)}</b> <small>${Object.entries(v.w).map(([w, o]) => `${esc(w)} ${o.n > 1 ? `×${o.n} ` : ''}${sgn(o.e)}`).join(' · ')}</small></span><b style="color:${v.sum >= 0 ? '#1F8A5F' : '#D6456E'}">${sgn(v.sum)}</b></div>`).join('') : '<div class="empty">오늘 받은 EXP가 아직 없어요</div>'}
     <div class="hint">출석부(TV)가 받아서 더한 것까지 보여요. 새로 받은 EXP는 TV가 켜져 있으면 1분 안에 들어와요.</div></div>`;
 }
+/* 💰 학급비 적립금 이벤트 */
+const won$ = v => (Number(v) || 0).toLocaleString('ko-KR') + '원';
+function fundHtml(){
+  const j = RA.data.fund;
+  if (!j || !j.ok || !j.cfg) return '<div class="empty">⚠️ 서버 코드를 v72로 배포해야 보여요 (배포 관리 → ✏️ → 새 버전)</div>';
+  const c = j.cfg, per = j.per || {}, raw = j.raw || {}, kids = j.kids || [], pct = c.goal ? Math.min(100, Math.round(j.total / c.goal * 100)) : 0;
+  const CAT = { daily:'☀️', weekly:'📅', all:'⭐' };
+  const list = kids.slice().sort((a, b) => (per[b] || 0) - (per[a] || 0) || a.localeCompare(b, 'ko'));
+  return `<div class="box ra"><div class="box-head">💰 학급비 적립금 <small>${c.on ? '🟢 켜짐' : '⚪ 꺼짐'}</small></div>
+    <div style="font-size:1.15rem;margin:4px 0;">우리 반 <b>${won$(j.total)}</b> / ${won$(c.goal)} <small>(${pct}%)</small></div>
+    <div class="fund-bar"><i style="width:${pct}%"></i></div>
+    <div class="hint">미션 성공(냥코인 지급) 기록으로 계산해요. 미션을 ↩ 취소하면 적립금도 빠져요. 한 사람당 ${won$(c.cap)}까지.</div></div>
+  <div class="box ra"><div class="box-head">👥 학생별 <small>${list.filter(k => per[k]).length}/${kids.length}명 참여</small></div>
+    ${list.map(k => `<div class="ra-row"><span>${esc(k)}</span><span><b>${won$(per[k] || 0)}</b>${(raw[k] || 0) > (per[k] || 0) ? ` <small style="opacity:.6">(한도 넘김 ${won$(raw[k] - per[k])})</small>` : ''}</span></div>`).join('') || '<div class="empty">아직 없어요</div>'}</div>
+  <div class="box ra"><div class="box-head">⚙️ 설정</div>
+    <div class="ra-line"><label><input type="checkbox" id="fdOn" ${c.on ? 'checked' : ''}> 이벤트 켜기 (학생 화면에 보여요)</label></div>
+    <div class="ra-line">기간 <input type="date" id="fdS" value="${esc(c.start)}"> ~ <input type="date" id="fdE" value="${esc(c.end)}"></div>
+    <div class="ra-line">1인 한도 <input type="number" id="fdCap" value="${c.cap}" style="width:110px"> 원 · 목표 <input type="number" id="fdGoal" value="${c.goal}" style="width:120px"> 원</div>
+    <div class="ra-g">미션별 적립금 (원/회 · 0이면 없음)</div>
+    ${(j.missions || []).map(m => `<div class="ra-row"><span>${CAT[m.cat] || ''} ${esc(m.name)}</span><span><input type="number" min="0" step="100" data-fdwon="${esc(m.id)}" value="${Number(c.won[m.id]) || 0}" style="width:100px"> 원</span></div>`).join('')}
+    <div class="ra-line"><button type="button" class="btn btn-y" id="fdSave">💾 저장</button></div></div>`;
+}
+document.addEventListener('click', async e => {
+  if (!e.target.closest || !e.target.closest('#fdSave')) return;
+  const won = {}; document.querySelectorAll('[data-fdwon]').forEach(i => { const v = Number(i.value) || 0; if (v > 0) won[i.dataset.fdwon] = v; });
+  const f = { on: $('fdOn').checked, start: $('fdS').value, end: $('fdE').value, cap: Number($('fdCap').value) || 0, goal: Number($('fdGoal').value) || 0, won };
+  if (await ops([{ op:'fundSet', fund: f }], '💰 저장했어요')) rer('fund', true);
+});
 function old(){ return '<div class="empty">서버 코드를 최신(v54)으로 배포하면 보여요</div>'; }
 const rer = async (tab, reload) => { if (reload) { try { await RA.load(tab); } catch(e){} } const b = $('tBox'); if (b) b.innerHTML = RA.html(tab); };
 RA.isTab = k => RA.TABS.some(x => x[0] === k);
@@ -366,6 +396,7 @@ css.textContent = `
 .ra .ov-day{display:flex;flex-direction:column;align-items:center;font-size:.7rem;min-width:62px;} .ra .ov-bars{display:flex;gap:3px;align-items:flex-end;height:62px;} .ra .ov-bars i{width:12px;border-radius:3px 3px 0 0;display:block;} .ra .ov-bars i.c{background:#FFC93C;} .ra .ov-bars i.e{background:#A996FF;}
 .ra .ov-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;} .ra .ov-list{max-height:220px;overflow-y:auto;font-size:.8rem;border:1.5px solid #EFE3D3;border-radius:10px;padding:4px 6px;background:#fff;}
 .ra .ov-list>div{display:flex;gap:6px;border-bottom:1px dashed #F2E9DA;padding:2px 0;} .ra .ov-list>div>span:first-child{color:#8A7563;white-space:nowrap;} .ra .ov-list .p{color:#1F8A5F;font-weight:bold;} .ra .ov-list .m{color:#C0365C;font-weight:bold;}
+.fund-bar{height:16px;border:2.5px solid var(--ink,#5a4636);border-radius:999px;background:#FFF6E0;overflow:hidden;margin:4px 0 6px;} .fund-bar i{display:block;height:100%;background:linear-gradient(90deg,#FFD84D,#FF9F43);}
 .ra .ra-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1.5px dashed #EFE3D3;padding:6px 2px;flex-wrap:wrap;}
 .ra .np-btn.ok{background:#C9F0DC;} .ra .np-btn.no{background:#FFD9E0;}
 .ra-pause{display:flex;align-items:center;gap:10px;background:#FFE3E8;border:3px solid var(--ink);border-radius:16px;padding:10px 14px;margin:4px 0 10px;font-size:1.05rem;} .ra-pause input{width:22px;height:22px;}
