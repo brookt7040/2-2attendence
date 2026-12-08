@@ -1697,10 +1697,10 @@ const DEFAULT_MENU = [
 ];
 
 /*@@SHARED:begin*/
-const DEFAULT_LEVEL = { start:'2026-11-24', max:2450, curve:1.5 };
+const DEFAULT_LEVEL = { start:'2026-11-24', max:3000, curve:1.5 };
 // 레벨별로 필요한 누적 EXP (Lv.10 = 1100 기준 · 설정의 'Lv.10까지 필요한 총 EXP'를 바꾸면 비율대로 늘거나 줄어요)
 /* ⚖️ v7 밸런스 (크리스마스까지 약 23일): 출석만 대충 ≈ Lv.5 · 할 건 하면 ≈ Lv.8 · 진심으로 하면 Lv.10 */
-const LV_TABLE = [0, 60, 150, 350, 620, 950, 1250, 1550, 1950, 2450];
+const LV_TABLE = [0, 60, 150, 350, 620, 950, 1250, 1550, 1950, 3000];   // Lv.9 → 10은 1050 EXP (12/9)
 const LEVELS = [
   { name:'아기냥',   deco:'',   fill:'#FFF0BF', line:'#E6CB7A' },
   { name:'새싹냥',   deco:'',   fill:'#FFF0BF', line:'#E6CB7A' },
@@ -3639,8 +3639,10 @@ function stampClass(n){ return n >= 10 ? 'rainbow' : (n >= 5 ? 'gold' : ''); }
 /* =========================================================
    🏆 레벨 (시즌 EXP)
    ========================================================= */
+/* Lv.10 총 EXP: 예전 기본값 2450은 새 레벨표(3000)로 봐요 (다른 기기에 남은 예전 값도 같게) */
+function levelMax(){ const m = Number(db.level.max) || 3000; return m === 2450 ? 3000 : m; }
 function lvThresholds(){
-  const k = (Number(db.level.max) || 2450) / LV_TABLE[9];
+  const mx = levelMax(), k = mx / LV_TABLE[9];
   return LV_TABLE.map((v, i) => i === 0 ? 0 : Math.max(i, Math.round(v * k / 10) * 10));
 }
 function seasonExpMap(){
@@ -3817,7 +3819,7 @@ function showNextLevelUp(){
 function renderLevelTab(box){
   const sm = seasonExpMap(), th = lvThresholds();
   const [y, m, d] = (db.level.start || '').split('-').map(Number);
-  let html = `<div class="row" style="justify-content:flex-end;"><button type="button" class="act-btn cancel" style="font-size:1rem;padding:6px 14px;" data-act="resetlevel">🧹 레벨 전체 초기화</button></div><div class="dex-head">시즌 시작 ${m || '?'}월 ${d || '?'}일부터 · Lv.10 = ${db.level.max} EXP</div>`;
+  let html = `<div class="row" style="justify-content:flex-end;"><button type="button" class="act-btn cancel" style="font-size:1rem;padding:6px 14px;" data-act="resetlevel">🧹 레벨 전체 초기화</button></div><div class="dex-head">시즌 시작 ${m || '?'}월 ${d || '?'}일부터 · Lv.10 = ${th[9]} EXP</div>`;
   html += `<div class="form-hint" style="text-align:center;">${th.slice(1).map((v, i) =>`Lv.${i+2} ${v}`).join('· ')}</div>`;
   html += '<table><thead><tr><th>이름</th><th>레벨</th><th>시즌 EXP</th><th>진행도</th><th>다음 레벨까지</th><th></th></tr></thead><tbody>';
   db.students.forEach(n => {
@@ -4703,7 +4705,7 @@ function openAdminUI(){
   $('alarm1FileName').textContent = ac.alarm1AudioName ? `🎵 ${ac.alarm1AudioName} (저장됨)` : '선택된 파일 없음 → 내장 차임음 사용';
   $('alarm2FileName').textContent = ac.alarm2AudioName ? `🎵 ${ac.alarm2AudioName} (저장됨)` : '선택된 파일 없음 → 내장 차임음 사용';
   $('alarm1TimeEcho').textContent = db.lateTimeSetting;
-  $('seasonStartInput').value = db.level.start; $('lvMaxInput').value = db.level.max; updateLvPreview();
+  $('seasonStartInput').value = db.level.start; $('lvMaxInput').value = levelMax(); updateLvPreview();
   $('syncUrlInput').value = sync.url || ''; $('syncTName').value = sync.tname || ''; $('syncTPin').value = ''; $('syncChoice').style.display = 'none';
   updateSoundStatusText(); updateSyncUI();
   $('adminOverlay').style.display = 'flex';
