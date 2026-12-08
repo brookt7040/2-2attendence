@@ -29,7 +29,7 @@ const CLOSING_SHEET = '종례';
 const MEETING_SHEET = '학급회의';
 const URGENT_SHEET = '중요공지', URGENT_HEADER = '📌 중요 공지 (A2칸부터 한 줄에 하나 · 비우면 내려가요)';
 const CLOSING_HEADER = '📋 종례 — A2칸부터 한 줄에 하나씩 적으세요 (종례하기 화면에 자동 반영)';
-const API_VERSION = 69;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
+const API_VERSION = 70;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
 const COIN_SHEET = '냥코인', COIN_HEADER = ['번호', '시간', '이름', '코인', '내용', '구분', '중복키'];
 const REQ_SHEET = '신청', REQ_HEADER = ['번호', '시간', '이름', '종류', '항목', '코인', '상태', '처리 시간', '항목ID'];
 const EMOTES = ['👋', '💛', '😂', '😮', '🎉', '😭', '👍', '🐾', '💤', '🎣', '💧', '😺', '📸', '🙋', '✋'];
@@ -126,13 +126,13 @@ function doPost(e) {
     if (body.action === 'stuCfg') return out_({ ok: true, cfg: stuCfg_(), strikes: strikes_() });
     if (body.action === 'asks') return out_({ ok: true, asks: readAsks_(function () { return true; }) });
     if (body.action === 'coins') return out_(teacherCoins_());
-    if (body.action === 'overview') return out_(overview_(body.name ? String(body.name) : ''));   // 📊 현황표 · 👤 한 명 자세히
+    if (body.action === 'overview') { try { return out_(overview_(body.name ? String(body.name) : '')); } catch (e) { return out_({ ok: false, error: String((e && e.message) || e).slice(0, 200) }); } }   // 📊 현황표 · 👤 한 명 자세히
     if (body.action === 'story') return out_(storyView_('선생님'));
     if (body.action === 'menuTr') return out_({ ok: true, list: menuTrList_() });
     if (body.action === 'sig') { const sh = sheet_(SIG_SHEET, SIG_HEADER), n = sh.getLastRow(), r = n < 2 ? null : sh.getRange(2, 1, n - 1, 3).getValues().filter(function (x) { return Number(x[0]) === Number(body.id); })[0]; return out_({ ok: true, subj: r ? String(r[1]) : '', sig: r ? String(r[2]) : '' }); }   // ✍️ 학습태도 서명 보기
     if (body.action === 'backup') return out_(backupAll_());
-    if (body.action === 'ecoGet') { const mp = readRows_().map; return out_({ ok: true, economy: (mp.config && mp.config.economy) || null, feat: feat_() }); }
-    if (body.action === 'limits') { const mp = readRows_().map; let bl = []; try { bl = JSON.parse(props_().getProperty('banlog:' + todayStr_()) || '[]'); } catch (e) {} return out_({ ok: true, limits: limitsRaw_(), def: LIMIT_DEF_, game: (economy_(mp).game) || {}, stats: gatherStats_(mp), today: todayStr_(), banlog: bl, periods: classPeriods_(mp) }); }
+    if (body.action === 'ecoGet') { const mp = readRows_().map; return out_({ ok: true, economy: (mp.config && mp.config.economy) || null, feat: feat_(), featRev: Number(props_().getProperty('featRev') || 0) }); }
+    if (body.action === 'limits') { const mp = readRows_().map; let bl = []; try { bl = JSON.parse(props_().getProperty('banlog:' + todayStr_()) || '[]'); } catch (e) {} return out_({ ok: true, limRev: Number(props_().getProperty('limRev') || 0), limits: limitsRaw_(), def: LIMIT_DEF_, game: (economy_(mp).game) || {}, stats: gatherStats_(mp), today: todayStr_(), banlog: bl, periods: classPeriods_(mp) }); }
     if (body.action === 'classSweep') return out_(classSweep_(!!body.dry));
     if (body.action === 'unban') return out_(unban_(String(body.name || ''), body.code, readRows_().map));
     if (body.action === 'expInfo') { const mp = readRows_().map, pub = mp.pub || {}; return out_({ ok: true, priv: pub.priv || {}, th: pub.lvTh || [], names: pub.lvNames || [], bonus: expAdjList_(mp) }); }
@@ -654,8 +654,14 @@ function handlePost_(body, auth) {
           if (m) (o.names || []).forEach(function (n) { missionPay_(String(n), m, '', '선생님', 'm:' + m.id + ':' + n + ':' + periodKey_(m.limit)); });
           break;
         }
-        case 'featSet': props_().setProperty('feat', JSON.stringify(o.features || {})); bump_(); break;   // 🎛️ 기능 스위치
-        case 'limitSet': props_().setProperty('limits', JSON.stringify(o.limits || {})); break;   // ⏱ 횟수 제한
+        case 'featSet': {   // 🎛️ 기능 스위치 — 내가 불러온 뒤 다른 기기가 먼저 바꿨거나(rev 다름) 예전 화면이 보낸 거면 안 받아요
+          const cur = Number(props_().getProperty('featRev') || 0);
+          if (o.rev === undefined || Number(o.rev) !== cur) { result.stale = 'feat'; break; }
+          props_().setProperty('feat', JSON.stringify(o.features || {})); props_().setProperty('featRev', String(cur + 1)); result.featRev = cur + 1; bump_(); break; }
+        case 'limitSet': {   // ⏱ 횟수 제한 — 기능 스위치와 같은 보호
+          const cur = Number(props_().getProperty('limRev') || 0);
+          if (o.rev === undefined || Number(o.rev) !== cur) { result.stale = 'limit'; break; }
+          props_().setProperty('limits', JSON.stringify(o.limits || {})); props_().setProperty('limRev', String(cur + 1)); result.limRev = cur + 1; break; }
         case 'expGive': (o.names || []).forEach(function (n) { if (o.exp) expQueue_(String(n), Number(o.exp) || 0, String(o.why || '선생님 지급')); }); break;   // ✨ EXP 주기 (출석부가 받아서 더해요)
         case 'coinAdd': addCoin_(String(o.name), Number(o.amt) || 0, String(o.why || ''), String(o.kind || '선생님'), String(o.key || '')); break;
         case 'reqDone': settleReq_(Number(o.id), !!o.ok, map); break;

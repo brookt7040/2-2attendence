@@ -8664,7 +8664,7 @@ function init(){
     try { const qa = new URLSearchParams(location.search).get('api'); if (qa && !sync.url && new URLSearchParams(location.search).get('tboard') !== '1' && /^https:\/\/script\.google(usercontent)?\.com\/|^http:\/\/localhost/.test(qa)) setTimeout(() => { openAdminUI(); $('syncUrlInput').value = qa; $('syncTName').focus(); $('syncStatusText').innerHTML = '🖥 이 기기를 연결해요: <b>선생님 계정(OO쌤 + 비밀번호)</b>을 넣고 <b>🔗 연결하기</b>를 눌러 주세요.'; }, 600); } catch(e){}
     try { fixNames66(); setInterval(() => { try { fixNames66(); } catch(e){} }, 60000); } catch(e){ console.warn('fixNames66', e); }
     if (upgradeEconomy()){ saveDB(); if (sync.url) syncOp({ op:'config', data: configOf() }); }
-    if (!db.featMoved && sync.url){ const L = (db.economy && db.economy.locked) || {}, f = Object.assign({}, db.features || {}); if (L.missions) f.missions = false; if (L.shop) f.shop = false; if (db.economy && db.economy.game && db.economy.game.on === false) f.game = false; if (Object.keys(f).length) syncOp({ op:'featSet', features: f }); db.featMoved = true; saveDB(); }   // 🎛️ 예전 잠금 → 학생 앱 관리의 기능 스위치로 (한 번만)
+    // (예전 '잠금 → 기능 스위치' 옮기기는 없앴어요: 오래된 기기가 켜질 때마다 미션·상점을 꺼 버렸어요)
     try { bgmInit(); } catch(e){}
     applyTitle();
     fxInit();

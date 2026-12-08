@@ -18,7 +18,7 @@ const ops = async (list, msg) => { const j = await tCall({ ops: list }); if (!j 
 RA.TABS = [['ovw', '📊 현황'], ['feat', '🎛️ 기능 스위치'], ['limit', '⏱ 횟수 제한'], ['creq', '✅ 신청 · 미션'], ['cgive', '🎁 지급'], ['cbal', '💰 잔액 · 기록'], ['eco', '✏️ 미션 · 상점'], ['xp', '✨ 학생 EXP']];
 RA.load = async function(tab){
   const D = RA.data;
-  if (tab === 'feat' || tab === 'eco' || tab === 'cgive'){ const j = await tCall({ action:'ecoGet' }); D.eco = j.economy || null; D.feat = j.feat || {}; D.ecoOk = j.ok !== false && 'economy' in j; }
+  if (tab === 'feat' || tab === 'eco' || tab === 'cgive'){ const j = await tCall({ action:'ecoGet' }); D.eco = j.economy || null; D.feat = j.feat || {}; D.featRev = j.featRev; D.ecoOk = j.ok !== false && 'economy' in j; }
   if (tab === 'creq' || tab === 'cgive' || tab === 'cbal') D.coins = await tCall({ action:'coins' });
   if (tab === 'xp' || tab === 'cgive') D.xp = await tCall({ action:'expInfo' });
   if (tab === 'limit') D.lim = await tCall({ action:'limits' });
@@ -67,7 +67,10 @@ function limCollect(){
   L.per = per; const ev = document.getElementById('limEvent'); L.event = ev && ev.checked ? d.today : '';
   return L;
 }
-async function limSave(msg){ const L = limCollect(); if (await ops([{ op:'limitSet', limits: L }], msg || '⏱ 저장했어요')) rer('limit', true); }
+async function limSave(msg){
+  const L = limCollect(), j = await ops([{ op:'limitSet', limits: L, rev: (RA.data.lim || {}).limRev }]);
+  if (j && j.stale){ alert('다른 기기(또는 다른 창)에서 횟수 제한이 먼저 바뀌었어요.\n최신으로 다시 불러올게요. 확인하고 다시 저장해 주세요.'); rer('limit', true); return; }
+  if (j){ toast(msg || '⏱ 저장했어요'); rer('limit', true); } }
 /* 📊 현황표 (+ 👤 이름 누르면 자세히) */
 RA.ovSort = RA.ovSort || 'total'; RA.ovDir = RA.ovDir || -1;
 const OV_COLS = [['name', '이름'], ['lv', 'Lv · EXP'], ['expToday', '오늘 EXP'], ['expWeek', '7일 EXP'], ['wallet', '지갑'], ['bank', '은행'], ['total', '코인 합계'], ['earn', '오늘 번 코인'], ['gather', '오늘 채집'], ['vcoin', '마을 코인']];
@@ -214,7 +217,9 @@ document.addEventListener('change', e => {
 async function featSave(){
   const f = {}; document.querySelectorAll('.ra [data-feat]').forEach(c => { if (c.dataset.feat === 'pause'){ if (c.checked) f.pause = true; } else if (!c.checked) f[c.dataset.feat] = false; });
   const b = document.getElementById('featSave'); if (b){ b.disabled = true; b.textContent = '저장하는 중…'; }
-  const ok = await ops([{ op:'featSet', features: f }], f.pause ? '⏸ 학생 앱을 전체 멈췄어요' : '🎛️ 저장했어요');
+  const ok = await ops([{ op:'featSet', features: f, rev: RA.data.featRev }]);
+  if (ok && ok.stale){ alert('다른 기기(또는 다른 창)에서 기능 스위치가 먼저 바뀌었어요.\n최신으로 다시 불러올게요. 확인하고 다시 저장해 주세요.'); rer('feat', true); return; }
+  if (ok) toast(f.pause ? '⏸ 학생 앱을 전체 멈췄어요' : '🎛️ 저장했어요');
   if (!ok){ if (b){ b.disabled = false; b.textContent = '💾 저장'; } alert('저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'); return; }
   rer('feat', true);
 }
