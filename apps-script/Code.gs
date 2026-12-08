@@ -29,7 +29,7 @@ const CLOSING_SHEET = '종례';
 const MEETING_SHEET = '학급회의';
 const URGENT_SHEET = '중요공지', URGENT_HEADER = '📌 중요 공지 (A2칸부터 한 줄에 하나 · 비우면 내려가요)';
 const CLOSING_HEADER = '📋 종례 — A2칸부터 한 줄에 하나씩 적으세요 (종례하기 화면에 자동 반영)';
-const API_VERSION = 72;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
+const API_VERSION = 73;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
 const COIN_SHEET = '냥코인', COIN_HEADER = ['번호', '시간', '이름', '코인', '내용', '구분', '중복키'];
 const REQ_SHEET = '신청', REQ_HEADER = ['번호', '시간', '이름', '종류', '항목', '코인', '상태', '처리 시간', '항목ID'];
 const EMOTES = ['👋', '💛', '😂', '😮', '🎉', '😭', '👍', '🐾', '💤', '🎣', '💧', '😺', '📸', '🙋', '✋'];
@@ -449,7 +449,7 @@ function teacherPull_(body, auth) {
   const v = version_();
   const res = { ok: true, api: API_VERSION, now: Date.now(), v: v, needKey: auth.needKey, notices: readNotices_(), closing: readList_(CLOSING_SHEET, CLOSING_HEADER), urgent: readList_(URGENT_SHEET, URGENT_HEADER), meeting: readMeeting_() };
   if (body.remoteOk) { res.remote = claimRemote_(); res.expq = claimExp_(); }
-  res.rcode = rcodeCfg_();
+  res.rcode = rcodeCfg_(); res.fund = fundBoard_();
   res.lockdown = props_().getProperty('lockdown') === '1';
   res.meal = mealData_(); res.hw = hwData_(); res.reload = reloadInfo_(); res.mealEn = menuEnToday_(); res.menuTrN = readMenuTr_(function (x) { return x.status === '대기'; }).length; res.story = storyPub_();
   res.mega = megaList_(); res.hanaLook = hanaLook_(); res.butler = butlerToday_(); res.banners = todayList_('banners'); res.songs = todayList_('songs');
@@ -663,6 +663,7 @@ function handlePost_(body, auth) {
           const f = o.fund || {}, won = {};
           Object.keys(f.won || {}).forEach(function (k) { const v = Math.max(0, Math.round(Number(f.won[k]) || 0)); if (v) won[String(k).slice(0, 40)] = v; });
           const ds = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? String(x) : ''; };
+          try { CacheService.getScriptCache().remove('fundB'); } catch (e) {}
           props_().setProperty('fund', JSON.stringify({ on: !!f.on, start: ds(f.start), end: ds(f.end), cap: Math.max(0, Math.round(Number(f.cap) || 0)), goal: Math.max(0, Math.round(Number(f.goal) || 0)), won: won }));
           break; }
         case 'limitSet': {   // ⏱ 횟수 제한 — 기능 스위치와 같은 보호
@@ -960,6 +961,17 @@ function fundCalc_(rows, c) {
   });
   Object.keys(per).forEach(function (k) { total += per[k]; });
   return { per: per, raw: raw, total: total };
+}
+/* 📺 출석부용 요약 (90초 캐시: 출석부가 자주 물어봐도 냥코인 시트는 가끔만 읽어요) */
+function fundBoard_() {
+  const C = CacheService.getScriptCache(); let x = null;
+  try { const h = C.get('fundB'); if (h) return JSON.parse(h).f; } catch (e) {}
+  try {
+    const c = fundCfg_();
+    if (c.on && c.start && c.end) { const f = fundCalc_(readCoins_(), c), t = todayStr_(); x = { total: f.total, goal: Number(c.goal) || 0, cap: Number(c.cap) || 0, start: c.start, end: c.end, n: Object.keys(f.per).length, live: t >= c.start && t <= c.end, ended: t > c.end }; }
+  } catch (e) { return null; }
+  try { C.put('fundB', JSON.stringify({ f: x }), 90); } catch (e) {}
+  return x;
 }
 function fundPub_(rows, name) {
   const c = fundCfg_(); if (!c.on) return null;
@@ -2221,7 +2233,7 @@ function boardOf_(code) {
     const f = Number(cache_().get('gatefail') || 0) + 1; try { cache_().put('gatefail', String(f), 60); } catch (e) {}
     return { ok: false, error: f > 30 ? 'slow' : 'gate', api: API_VERSION };
   }
-  const out = b.data; out.now = Date.now(); out.sleep = sleepCfg_(); out.punish = publicPunish_(); out.hours = b.hours; out.notices = readNotices_(); out.closing = readList_(CLOSING_SHEET, CLOSING_HEADER); out.urgent = readList_(URGENT_SHEET, URGENT_HEADER); out.meal = mealPub_(); out.hw = hwPub_(); out.reload = reloadInfo_(); out.mealEn = menuEnToday_(); out.menuPick = menuPickers_();
+  const out = b.data; out.now = Date.now(); out.fund = fundBoard_(); out.sleep = sleepCfg_(); out.punish = publicPunish_(); out.hours = b.hours; out.notices = readNotices_(); out.closing = readList_(CLOSING_SHEET, CLOSING_HEADER); out.urgent = readList_(URGENT_SHEET, URGENT_HEADER); out.meal = mealPub_(); out.hw = hwPub_(); out.reload = reloadInfo_(); out.mealEn = menuEnToday_(); out.menuPick = menuPickers_();
   return out;
 }
 function cardOf_(name) {
