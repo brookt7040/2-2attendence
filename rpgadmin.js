@@ -76,7 +76,9 @@ RA.ovSort = RA.ovSort || 'total'; RA.ovDir = RA.ovDir || -1;
 const OV_COLS = [['name', '이름'], ['lv', 'Lv · EXP'], ['expToday', '오늘 EXP'], ['expWeek', '7일 EXP'], ['wallet', '지갑'], ['bank', '은행'], ['total', '코인 합계'], ['earn', '오늘 번 코인'], ['gather', '오늘 채집'], ['vcoin', '마을 코인']];
 const OV_SRC = [['att', '출석'], ['mis', '미션'], ['eng', '영어'], ['vil', '마을'], ['game', '게임'], ['tch', '선생님'], ['etc', '기타']];
 function ovwHtml(){
-  const j = RA.data.ovw; if (!j || !j.ok || !j.list) return '<div class="empty">현황을 못 불러왔어요' + (j && j.error ? ' (' + String(j.error).replace(/[<>&]/g, '') + ')' : '') + ' · 서버 코드를 최신으로 배포했는지 확인해 주세요</div>';
+  const j = RA.data.ovw;
+  if (j && j.ok && !j.list && !j.one) return '<div class="empty">⚠️ <b>학생 앱이 쓰는 서버 주소가 예전 코드로 돌고 있어요.</b><br>Apps Script → 배포 → <b>배포 관리</b> → 지금 배포 ✏️ 편집 → 버전: <b>새 버전</b> → 배포<br><small>(\'새 배포\'를 만들면 주소가 바뀌어서 학생 앱엔 안 들어가요)</small></div>';
+  if (!j || !j.ok || !j.list) return '<div class="empty">현황을 못 불러왔어요' + (j && j.error ? ' (' + String(j.error).replace(/[<>&]/g, '') + ')' : ' (인터넷 연결 확인)') + '</div>';
   const L = j.list.map(o => Object.assign({}, o, { total: o.wallet + o.bank, earn: Object.values(o.today).reduce((a, b) => a + b, 0) }));
   const avg = k => L.reduce((a, o) => a + (o[k] || 0), 0) / Math.max(1, L.length), aE = avg('expToday'), aC = avg('earn');
   const key = RA.ovSort, dir = RA.ovDir;
