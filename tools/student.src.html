@@ -734,7 +734,7 @@ html.off-chat .ch-in,html.off-chat .ch-quick{display:none !important;}
    ========================================================= */
 const API = (() => {
   const q = new URLSearchParams(location.search).get('api');
-  if (q && /^https:\/\/script\.google(usercontent)?\.com\/|^http:\/\/localhost/.test(q)){ try { localStorage.setItem('nyangApi', q); } catch(e){} return q; }
+  if (q && /^https:\/\/script\.google(usercontent)?\.com\/|^http:\/\/localhost/.test(q)) return q;   // 🔒 주소의 ?api= 는 이번에만 (기기에 저장하지 않아요 · 서버 이사는 'moved' 응답으로만 저장)
   try { return localStorage.getItem('nyangApi') || ''; } catch(e){ return ''; }
 })();
 const CRED_KEY = 'nyangStudent_v1';

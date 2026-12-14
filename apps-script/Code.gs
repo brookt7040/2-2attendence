@@ -29,7 +29,7 @@ const CLOSING_SHEET = '종례';
 const MEETING_SHEET = '학급회의';
 const URGENT_SHEET = '중요공지', URGENT_HEADER = '📌 중요 공지 (A2칸부터 한 줄에 하나 · 비우면 내려가요)';
 const CLOSING_HEADER = '📋 종례 — A2칸부터 한 줄에 하나씩 적으세요 (종례하기 화면에 자동 반영)';
-const API_VERSION = 74;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
+const API_VERSION = 75;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
 const COIN_SHEET = '냥코인', COIN_HEADER = ['번호', '시간', '이름', '코인', '내용', '구분', '중복키'];
 const REQ_SHEET = '신청', REQ_HEADER = ['번호', '시간', '이름', '종류', '항목', '코인', '상태', '처리 시간', '항목ID'];
 const EMOTES = ['👋', '💛', '😂', '😮', '🎉', '😭', '👍', '🐾', '💤', '🎣', '💧', '😺', '📸', '🙋', '✋'];
@@ -120,6 +120,10 @@ function doPost(e) {
     else auth = teacherAuth_(body.key);
     if (!auth.ok) return out_({ ok: false, error: 'auth', api: API_VERSION });
     if (body.tmode && auth.needKey) return out_({ ok: false, error: 'nokey', api: API_VERSION });   // 학생 페이지 선생님 모드는 열쇠가 꼭 있어야 해요
+    if (auth.role && auth.role !== 'admin') {      // 🛡️ 부관리자 · 지각 관리자: 정해진 일만
+      if (body.action && !HELPER_ACTIONS_[body.action]) return out_({ ok: false, error: 'role', api: API_VERSION });
+      if (!body.action && Array.isArray(body.ops)) { const n0 = body.ops.length; body.ops = body.ops.filter(helperOpOk_); if (body.ops.length < n0) body.__dropped = n0 - body.ops.length; }
+    }
     if (body.action === 'pull') return out_(teacherPull_(body, auth));
     if (body.action === 'chat') { const reps = wReports_(); return out_({ ok: true, cfg: chatCfg_(), msgs: readChat_(Number(body.after || 0), function (m) { return teacherSees_(m, reps, ''); }).map(function (m) { return markRep_(m, reps); }), reports: reps.slice(-30) }); }   // 🤫 귓속말은 신고된 것만
     if (body.action === 'presence') return out_(presence_());
@@ -329,14 +333,38 @@ function apinAuth_(pin) {
   const c = cache_(), f = Number(c.get('apinfail') || 0);
   if (f >= 10) Utilities.sleep(3000);   // 많이 틀리면 느려지기만 해요 (선생님은 맞는 비밀번호로 언제든 들어와요)
   let list = null; try { list = JSON.parse(props_().getProperty('apins') || 'null'); } catch (e) {}
-  if (!list) {      // 처음 한 번: 설정에서 비밀번호를 읽어 와요
-    const cf = readRows_().map.config || {};
-    list = ['adminPin', 'subPin', 'latePin'].map(function (k) { return cf[k] ? hash_('P:' + cf[k]) : ''; }).filter(String);
+  if (!list || Array.isArray(list)) {      // 처음 한 번(또는 예전 모양): 설정에서 비밀번호를 읽어 와요
+    list = apinList_(readRows_().map.config || {});
     try { props_().setProperty('apins', JSON.stringify(list)); } catch (e) {}
   }
-  if (pin && list.indexOf(hash_('P:' + String(pin))) >= 0) return { ok: true, needKey: false };
+  const h = pin ? hash_('P:' + String(pin)) : '';
+  if (h) { const role = ['admin', 'sub', 'late'].filter(function (r) { return list[r] && list[r] === h; })[0]; if (role) return { ok: true, needKey: false, role: role }; }
   try { c.put('apinfail', String(f + 1), 600); } catch (e) {}
   return { ok: false };
+}
+/* 🔐 관리자 · 부관리자 · 지각 관리자 비밀번호 (해시만 · 역할별) */
+function apinList_(cf) {
+  const o = {}; [['admin', 'adminPin'], ['sub', 'subPin'], ['late', 'latePin']].forEach(function (p) { if (cf[p[1]]) o[p[0]] = hash_('P:' + cf[p[1]]); });
+  return o;
+}
+/* 🛡️ 부관리자 · 지각 관리자 비밀번호로 연 출석부가 할 수 있는 일 (화면에서만 막으면 우회할 수 있어서 서버에서도 막아요)
+ *  출석 터치 · 청소 · 공지 · 공개 정보 · 원격 출석/EXP 받아 가기 · 출석 코인(작은 금액)만 · 선생님 열쇠 · 비밀번호 · 코인 지급 · 설정은 안 돼요 */
+const HELPER_ACTIONS_ = { pull: 1, today: 1, limits: 1, unban: 1 };
+const HELPER_OPS_ = { rec: 1, clean: 1, pub: 1, look: 1, notices: 1, urgent: 1, closing: 1, hw: 1, meeting: 1, remoteAck: 1, expAck: 1, coinAdd: 1 };
+function helperOpOk_(o) {
+  if (!o || !HELPER_OPS_[o.op]) return false;
+  if ((o.op === 'rec' || o.op === 'look') && isTeacherName_(String(o.name || ''))) return false;     // OO쌤 카드는 관리자만
+  if (o.op === 'coinAdd') { const a = Number(o.amt) || 0; return a > 0 && a <= 300 && /^(att|col|m):/.test(String(o.key || '')); }   // 출석 · 도감 · 출석 연속 미션 보상만
+  return true;
+}
+const PIN_MASK_ = '\u0000🔒';   // 관리자 비밀번호 자리 (아무도 칠 수 없는 값 → 그 기기에서는 관리자 기능이 잠겨요)
+function maskPins_(cfg, role) {
+  if (!cfg || role === 'admin' || !role) return cfg;
+  const c = Object.assign({}, cfg);
+  ['adminPin', 'mealPin'].forEach(function (k) { if (c[k]) c[k] = PIN_MASK_; });
+  if (role !== 'sub' && c.subPin) c.subPin = PIN_MASK_;
+  if (role !== 'late' && c.latePin) c.latePin = PIN_MASK_;
+  return c;
 }
 /* 📔 수첩 마스터 열쇠 (마스터 관리자 비밀번호) */
 function padMaster_(body) {
@@ -455,7 +483,7 @@ function teacherPull_(body, auth) {
   res.mega = megaList_(); res.hanaLook = hanaLook_(); res.butler = butlerToday_(); res.banners = todayList_('banners'); res.songs = todayList_('songs');
   if (body.since === undefined || Number(body.since) !== v) {
     const map = readRows_().map;
-    const st = { config: map.config || null, days: {}, acks: {}, statuses: map.statuses || {} };
+    const st = { config: maskPins_(map.config || null, auth.role), days: {}, acks: {}, statuses: map.statuses || {} };
     Object.keys(map).forEach(function (k) {
       if (k.indexOf('day:') === 0) st.days[k.slice(4)] = map[k];
       if (k.indexOf('acks:') === 0) st.acks[k.slice(5)] = map[k];
@@ -500,8 +528,9 @@ function handlePost_(body, auth) {
           { const oe = map.config && map.config.economy, ne = o.data && o.data.economy;   // 🧸 미션·상점 설정은 학생 앱 관리에서 고친 게 이겨요 (rev가 큰 쪽)
             if (oe && (!ne || (Number(oe.rev) || 0) > (Number(ne.rev) || 0))) { o.data = Object.assign({}, o.data || {}, { economy: oe }); } }
           cacheDrop_(['v:pub']);
+          ['adminPin', 'subPin', 'latePin', 'mealPin'].forEach(function (k) { if (o.data && o.data[k] === PIN_MASK_) o.data[k] = (map.config || {})[k] || ''; });   // 가린 비밀번호가 돌아오면 원래 값 그대로
           map.config = o.data || {};
-          try { const d0 = o.data || {}; props_().setProperty('apins', JSON.stringify(['adminPin', 'subPin', 'latePin'].map(function (k) { return d0[k] ? hash_('P:' + d0[k]) : ''; }).filter(String))); } catch (e) {}
+          try { props_().setProperty('apins', JSON.stringify(apinList_(o.data || {}))); } catch (e) {}
           if (o.data && o.data.sleep !== undefined) try { props_().setProperty('sleepCfg', JSON.stringify(o.data.sleep || null)); } catch (e) {}
           if (keepLooks) map.config.looks = keepLooks;   // 고양이 모습은 'look'으로만 바뀌어요
           dirty.config = true; break;
@@ -719,12 +748,12 @@ function checkStudent_(name, pin) {
   const failRaw = p.getProperty('fail:' + name);
   const fail = failRaw ? JSON.parse(failRaw) : { n: 0, until: 0 };
   const tch = isTeacherName_(name);
-  if (fail.until && Date.now() < fail.until) { if (!tch) return { ok: false, error: 'locked', until: fail.until }; Utilities.sleep(2000); }   // 👑 선생님 계정은 잠기지 않아요 (느려지기만)
+  if (fail.until && Date.now() < fail.until) return { ok: false, error: 'locked', until: fail.until };   // 👑 선생님 계정도 잠겨요 (선생님 권한이라 마구 맞혀 보지 못하게)
   if (hash_('S:' + name + ':' + String(pin || '')) !== stored) {
     fail.n = (fail.n || 0) + 1;
-    if (fail.n >= MAX_FAIL) { fail.until = Date.now() + LOCK_MINUTES * 60000; fail.n = 0; }
+    if (fail.n >= (tch ? MAX_FAIL * 2 : MAX_FAIL)) { fail.until = Date.now() + LOCK_MINUTES * 60000; fail.n = 0; }   // 선생님은 10번 틀리면 10분
     p.setProperty('fail:' + name, JSON.stringify(fail));
-    return { ok: false, error: 'wrong', left: fail.until ? 0 : MAX_FAIL - fail.n, until: fail.until || 0 };
+    return { ok: false, error: 'wrong', left: fail.until ? 0 : (tch ? MAX_FAIL * 2 : MAX_FAIL) - fail.n, until: fail.until || 0 };
   }
   if (failRaw) p.deleteProperty('fail:' + name);
   return { ok: true };
@@ -3045,7 +3074,8 @@ function teacherCoins_() {
   return { ok: true, picks: picks, results: missionResults_(rows), balances: bal, ledger: rows.slice(-300).reverse(), reqs: reqs, sold: sold, inv: map.inv || {}, missions: economy_(map).missions || [], praise: praiseResults_(), sigs: sheet_(SIG_SHEET, SIG_HEADER).getLastRow() > 1 ? sheet_(SIG_SHEET, SIG_HEADER).getRange(2, 1, sheet_(SIG_SHEET, SIG_HEADER).getLastRow() - 1, 1).getValues().map(function (r) { return Number(r[0]); }) : [] };
 }
 function studentCoins_(name, body) {
-  const lock = lockFor_(body.op !== 'coins', 20000);
+  let lock = lockFor_(body.op !== 'coins', 20000), canSettle = body.op !== 'coins';
+  if (!canSettle) { try { const l = LockService.getScriptLock(); if (l.tryLock(3000)) { lock = l; canSettle = true; } } catch (e) {} }   // 🔒 보기만 할 때도 정산·일세는 잠금을 잡았을 때만 (바쁘면 다음에)
   try {
     const db = readRows_(), map = db.map, eco = economy_(map), rows = readCoins_();
     map.inv = map.inv || {};
@@ -3223,8 +3253,8 @@ function studentCoins_(name, body) {
         }
       }
     }
-    const paid = body.op === 'coins' && !T ? autoSettle_(name, eco, rows, map) : [];
-    const tax = T ? null : plotTax_(name, inv, rows, db);
+    const paid = body.op === 'coins' && !T && canSettle ? autoSettle_(name, eco, rows, map) : [];
+    const tax = T || !canSettle ? null : plotTax_(name, inv, rows, db);
     const g = eco.game || {};
     const reqs = readReqs_(function (r) { return r.name === name; }).slice(-40).reverse();
     const sold = {}; (eco.shop || []).forEach(function (it) { if (it.stock > 0) sold[it.id] = soldCount_(it.id); });

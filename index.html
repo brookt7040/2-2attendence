@@ -5293,7 +5293,8 @@ function updateGmDot(){
 function teacherName(){ return db.students.find(isTeacherName) || '선생님'; }
 /* 🎮 RPG 관리: 수업 시간 압수 풀기 · 오늘 채집 현황 (관리자 · 부관리자) */
 let rpgData = null;
-function rpgCode(){ return (db.adminPin && Date.now() < pinUntil) ? db.adminPin : (db.subPin && Date.now() < pinRoleUntil.sub) ? db.subPin : (db.adminPin || ''); }
+function rpgCode(){ const ap = /^\u0000/.test(db.adminPin || '') ? '' : (db.adminPin || '');   // 🔒 부관리자·지각 관리자 기기에는 관리자 비밀번호가 가려져 와요
+  return (ap && Date.now() < pinUntil) ? ap : (db.subPin && !/^\u0000/.test(db.subPin) && Date.now() < pinRoleUntil.sub) ? db.subPin : ap; }
 async function openRpgAdm(){
   if (!sync.url){ alert('서버 연결이 있어야 쓸 수 있어요'); return; }
   $('rpgAdmOverlay').style.display = 'flex'; $('rpgBody').innerHTML = LD('🎮', 'RPG 정보 불러오는 중', '우리 반 정보를 모으고 있어요');

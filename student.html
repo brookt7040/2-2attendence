@@ -727,10 +727,10 @@ html.off-chat .ch-in,html.off-chat .ch-quick{display:none !important;}
 
 <script>
 /* 이 파일은 tools/build_student.py 가 index.html의 고양이 그림 코드를 넣어서 student.html로 만들어요. */
-const DEFAULT_LEVEL = { start:'2026-11-24', max:2450, curve:1.5 };
+const DEFAULT_LEVEL = { start:'2026-11-24', max:3000, curve:1.5 };
 // 레벨별로 필요한 누적 EXP (Lv.10 = 1100 기준 · 설정의 'Lv.10까지 필요한 총 EXP'를 바꾸면 비율대로 늘거나 줄어요)
 /* ⚖️ v7 밸런스 (크리스마스까지 약 23일): 출석만 대충 ≈ Lv.5 · 할 건 하면 ≈ Lv.8 · 진심으로 하면 Lv.10 */
-const LV_TABLE = [0, 60, 150, 350, 620, 950, 1250, 1550, 1950, 2450];
+const LV_TABLE = [0, 60, 150, 350, 620, 950, 1250, 1550, 1950, 3000];   // Lv.9 → 10은 1050 EXP (12/9)
 const LEVELS = [
   { name:'아기냥',   deco:'',   fill:'#FFF0BF', line:'#E6CB7A' },
   { name:'새싹냥',   deco:'',   fill:'#FFF0BF', line:'#E6CB7A' },
@@ -3534,7 +3534,7 @@ function openVillage(opts){
    ========================================================= */
 const API = (() => {
   const q = new URLSearchParams(location.search).get('api');
-  if (q && /^https:\/\/script\.google(usercontent)?\.com\/|^http:\/\/localhost/.test(q)){ try { localStorage.setItem('nyangApi', q); } catch(e){} return q; }
+  if (q && /^https:\/\/script\.google(usercontent)?\.com\/|^http:\/\/localhost/.test(q)) return q;   // 🔒 주소의 ?api= 는 이번에만 (기기에 저장하지 않아요 · 서버 이사는 'moved' 응답으로만 저장)
   try { return localStorage.getItem('nyangApi') || ''; } catch(e){ return ''; }
 })();
 const CRED_KEY = 'nyangStudent_v1';
