@@ -29,7 +29,7 @@ const CLOSING_SHEET = '종례';
 const MEETING_SHEET = '학급회의';
 const URGENT_SHEET = '중요공지', URGENT_HEADER = '📌 중요 공지 (A2칸부터 한 줄에 하나 · 비우면 내려가요)';
 const CLOSING_HEADER = '📋 종례 — A2칸부터 한 줄에 하나씩 적으세요 (종례하기 화면에 자동 반영)';
-const API_VERSION = 75;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
+const API_VERSION = 76;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
 const COIN_SHEET = '냥코인', COIN_HEADER = ['번호', '시간', '이름', '코인', '내용', '구분', '중복키'];
 const REQ_SHEET = '신청', REQ_HEADER = ['번호', '시간', '이름', '종류', '항목', '코인', '상태', '처리 시간', '항목ID'];
 const EMOTES = ['👋', '💛', '😂', '😮', '🎉', '😭', '👍', '🐾', '💤', '🎣', '💧', '😺', '📸', '🙋', '✋'];
@@ -3023,9 +3023,12 @@ function studentLocker_(name, body) {
  *  name 을 주면 그 학생 최근 7일 코인 · EXP 내역 · 가방 · 미션까지 */
 function coinCat_(k) { return k === '출석' ? 'att' : (k === '미션' || k === '자동') ? 'mis' : (k === '판매' || k === '채집' || k === '우연') ? 'vil' : k === '게임' ? 'game' : k === '영어' ? 'eng' : k === '선생님' ? 'tch' : 'etc'; }
 function overview_(one) {
-  const map = readRows_().map, rows = readCoins_(), ds = todayStr_(), kids = kidNames_(map), priv = (map.pub || {}).priv || {}, P = props_();
+  const map = readRows_().map, rows = readCoins_(), ds = todayStr_(), kids = kidNames_(map), priv = (map.pub || {}).priv || {};
+  // ⚡ 속성은 한 번에 다 읽어요 (학생마다 따로 읽으면 수십 초가 걸려서 현황이 안 떴어요)
+  const all = PropertiesService.getScriptProperties().getProperties(), P = { getProperty: function (k) { return k in all ? all[k] : null; } };
   const wk = []; for (let i = 6; i >= 0; i--) wk.push(Utilities.formatDate(new Date(Date.now() - i * 86400000), 'Asia/Seoul', 'yyyy-MM-dd'));
-  const q = expqRead_();
+  let q = []; try { q = JSON.parse(all.expq || '[]') || []; } catch (e) {}
+  Object.keys(all).forEach(function (k) { if (k.indexOf('xq:') === 0) { try { q = q.concat(JSON.parse(all[k] || '[]') || []); } catch (e) {} } });
   const expDay = function (n, d) {   // 그날 EXP (출석 + 보너스)
     const day = map['day:' + d] || {}, r = (day.records || {})[n]; let e = r ? Number(r.exp) || 0 : 0;
     (day.bonus || []).forEach(function (b) { if (b.who === n) e += Number(b.exp) || 0; }); return e;

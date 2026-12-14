@@ -27,7 +27,7 @@
 | `tools/mock/server.js` | 테스트용 가짜 서버 (진짜 Code.gs를 가짜 SpreadsheetApp 위에서 실행) |
 
 - 학생 앱/출석부가 쓰는 서버 주소는 `app.html`, `student.src.html` 등에 하드코딩된 `https://script.google.com/macros/s/…/exec` 하나.
-- 현재 `API_VERSION = 75` (Code.gs), 출석부 `NEED_API = 66`.
+- 현재 `API_VERSION = 76` (Code.gs), 출석부 `NEED_API = 66`.
 
 ## 테스트 방법
 ```bash

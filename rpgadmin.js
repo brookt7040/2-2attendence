@@ -23,7 +23,11 @@ RA.load = async function(tab){
   if (tab === 'xp' || tab === 'cgive') D.xp = await tCall({ action:'expInfo' });
   if (tab === 'limit') D.lim = await tCall({ action:'limits' });
   if (tab === 'fund') D.fund = await tCall({ action:'fund' });
-  if (tab === 'ovw'){ D.ovw = await tCall({ action:'overview' }); if (RA.ovOne) D.ovOne = await tCall({ action:'overview', name: RA.ovOne }); }
+  if (tab === 'ovw'){   // 실패하면 진짜 이유를 보여 줘요 ('인터넷 연결 확인'으로 뭉개지 않게)
+    const t0 = Date.now();
+    try { D.ovw = await tCall({ action:'overview' }); } catch(e){ D.ovw = { ok:false, error: (/JSON|Unexpected token/i.test(e.message) ? '서버가 오류 화면을 보냈어요 · ' : '') + e.message + ' · ' + Math.round((Date.now() - t0) / 1000) + '초' }; }
+    if (RA.ovOne) { try { D.ovOne = await tCall({ action:'overview', name: RA.ovOne }); } catch(e){ D.ovOne = { ok:false, error: e.message }; } }
+  }
 };
 /* ⏱ 횟수 제한: 0 = 무제한 · 빈칸 = 기본값 · 학생별 막기/한도 · 오늘 하루 이벤트(전부 무제한) */
 const LIM_ROWS = [
