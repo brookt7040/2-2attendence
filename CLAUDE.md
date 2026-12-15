@@ -27,7 +27,7 @@
 | `tools/mock/server.js` | 테스트용 가짜 서버 (진짜 Code.gs를 가짜 SpreadsheetApp 위에서 실행) |
 
 - 학생 앱/출석부가 쓰는 서버 주소는 `app.html`, `student.src.html` 등에 하드코딩된 `https://script.google.com/macros/s/…/exec` 하나.
-- 현재 `API_VERSION = 76` (Code.gs), 출석부 `NEED_API = 66`.
+- 현재 `API_VERSION = 78` (Code.gs), 출석부 `NEED_API = 66`.
 
 ## 테스트 방법
 ```bash
@@ -49,6 +49,7 @@ node tools/mock/server.js &               # :8765 (Code.gs 고치면 재시작)
 - 💤 접속 금지: `sleepCfg_()` / `sleepNow_()` (한국 시각). 마을은 07:00~vclose(18:00)만 열림. 게임은 요일별 시간.
 - 비속어: `BAD_WORDS` 류 정규식 목록 (`maskBad_`).
 - 🛡️ 역할(v75): `apinAuth_`가 role(admin·sub·late)을 돌려줌. 부관리자·지각 관리자는 `HELPER_ACTIONS_`/`helperOpOk_`에 있는 것만 (출석 터치·청소·공지·pub·원격/EXP ack·작은 출석 코인). pull 할 때 `maskPins_`로 관리자·급식 비번을 `PIN_MASK_`로 가려 보냄 → 그 기기에선 관리자 기능이 잠김. config에 PIN_MASK_가 오면 원래 비번 유지.
+- ⚠️ 역할 제한 넣을 때 실수(12/15): 시간표 편집은 부관리자도 되는데 `config` op로만 보내서 서버가 버림 → '바꿔도 원래대로' 신고. v78에서 시간표 전용 `tt` op 추가 + 수업 지각/욕설 기록(noteAdd/noteDel)·대화 제한 풀기(strikeSet)도 허용. **부관리자·지각 관리자 화면(requirePin ['sub'|'late'])에서 새 기능을 만들면 그 op를 HELPER_OPS_에 넣을 것.**
 - 선생님('OO쌤') 계정도 10번 틀리면 10분 잠김 (v75). 학생 코인 화면(`coins`)은 tryLock 잡았을 때만 자동 정산·일세.
 
 ## 출석부(index.html) 동기화 주의점 (사고 났던 곳)
@@ -69,4 +70,5 @@ node tools/mock/server.js &               # :8765 (Code.gs 고치면 재시작)
 - 청소 당번: 지각 자동 등록은 12/1부터 꺼짐. 학생용 출석부는 서버가 보낸 남은 횟수(`cleanCnt`)를 씀.
 - 알림: 첫 줄 = 제목, 나머지 = 세부내용, 노란 '자세히 ›' 알약.
 - 관리 첫 화면 = 🐾 RPG → 📊 현황. 관리 탭 아래 "학생 앱 서버 코드 v○○" 로 배포 버전 확인 가능.
-- 아직 확인 못 한 것: 실제 서버에서 📊 현황이 뜨는지(배포가 제대로 됐는지), 12/9 '연결 안 됨' 원인(사용자 답 없음).
+- 📊 현황 '못 불러왔어요(인터넷 연결 확인)' 진짜 원인(12/14): 'OO쌤' 로그인으로 관리하면 요청의 `name`이 선생님 이름이라 서버가 현황표 대신 그 선생님 한 명만 돌려줬음 → v77부터 한 명 보기는 `who`로 보냄. (v76: 속성 한 번에 읽기로 빠르게)
+- 아직 확인 못 한 것: 12/9 '연결 안 됨' 원인(사용자 답 없음).

@@ -29,7 +29,7 @@ const CLOSING_SHEET = '종례';
 const MEETING_SHEET = '학급회의';
 const URGENT_SHEET = '중요공지', URGENT_HEADER = '📌 중요 공지 (A2칸부터 한 줄에 하나 · 비우면 내려가요)';
 const CLOSING_HEADER = '📋 종례 — A2칸부터 한 줄에 하나씩 적으세요 (종례하기 화면에 자동 반영)';
-const API_VERSION = 76;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
+const API_VERSION = 78;   // ⬆️ 서버 코드를 고칠 때마다 올려요 (출석부가 '업데이트 필요'를 알려 줘요)
 const COIN_SHEET = '냥코인', COIN_HEADER = ['번호', '시간', '이름', '코인', '내용', '구분', '중복키'];
 const REQ_SHEET = '신청', REQ_HEADER = ['번호', '시간', '이름', '종류', '항목', '코인', '상태', '처리 시간', '항목ID'];
 const EMOTES = ['👋', '💛', '😂', '😮', '🎉', '😭', '👍', '🐾', '💤', '🎣', '💧', '😺', '📸', '🙋', '✋'];
@@ -131,7 +131,8 @@ function doPost(e) {
     if (body.action === 'asks') return out_({ ok: true, asks: readAsks_(function () { return true; }) });
     if (body.action === 'coins') return out_(teacherCoins_());
     if (body.action === 'fund') { const c = fundCfg_(), f = fundCalc_(readCoins_(), c), mp = readRows_().map; return out_({ ok: true, cfg: c, per: f.per, raw: f.raw, total: f.total, kids: kidNames_(mp), missions: (economy_(mp).missions || []).map(function (m) { return { id: m.id, name: m.name, cat: m.cat }; }) }); }
-    if (body.action === 'overview') { try { return out_(overview_(body.name ? String(body.name) : '')); } catch (e) { return out_({ ok: false, error: String((e && e.message) || e).slice(0, 200) }); } }   // 📊 현황표 · 👤 한 명 자세히
+    if (body.action === 'overview') { try { const who = body.who != null ? String(body.who || '') : (body.name && !isTeacherName_(body.name) ? String(body.name) : ''); return out_(overview_(who)); }   // 👤 한 명은 who로 (name은 'OO쌤' 로그인 이름이라 섞이면 현황표 대신 선생님 한 명만 나왔어요)
+     catch (e) { return out_({ ok: false, error: String((e && e.message) || e).slice(0, 200) }); } }   // 📊 현황표 · 👤 한 명 자세히
     if (body.action === 'story') return out_(storyView_('선생님'));
     if (body.action === 'menuTr') return out_({ ok: true, list: menuTrList_() });
     if (body.action === 'sig') { const sh = sheet_(SIG_SHEET, SIG_HEADER), n = sh.getLastRow(), r = n < 2 ? null : sh.getRange(2, 1, n - 1, 3).getValues().filter(function (x) { return Number(x[0]) === Number(body.id); })[0]; return out_({ ok: true, subj: r ? String(r[1]) : '', sig: r ? String(r[2]) : '' }); }   // ✍️ 학습태도 서명 보기
@@ -348,9 +349,9 @@ function apinList_(cf) {
   return o;
 }
 /* 🛡️ 부관리자 · 지각 관리자 비밀번호로 연 출석부가 할 수 있는 일 (화면에서만 막으면 우회할 수 있어서 서버에서도 막아요)
- *  출석 터치 · 청소 · 공지 · 공개 정보 · 원격 출석/EXP 받아 가기 · 출석 코인(작은 금액)만 · 선생님 열쇠 · 비밀번호 · 코인 지급 · 설정은 안 돼요 */
+ *  출석 터치 · 청소 · 공지 · 시간표 · 수업 지각/욕설 기록 · 공개 정보 · 원격 출석/EXP 받아 가기 · 출석 코인(작은 금액)만 · 선생님 열쇠 · 비밀번호 · 코인 지급 · 설정은 안 돼요 */
 const HELPER_ACTIONS_ = { pull: 1, today: 1, limits: 1, unban: 1 };
-const HELPER_OPS_ = { rec: 1, clean: 1, pub: 1, look: 1, notices: 1, urgent: 1, closing: 1, hw: 1, meeting: 1, remoteAck: 1, expAck: 1, coinAdd: 1 };
+const HELPER_OPS_ = { rec: 1, clean: 1, pub: 1, look: 1, notices: 1, urgent: 1, closing: 1, hw: 1, meeting: 1, remoteAck: 1, expAck: 1, coinAdd: 1, tt: 1, noteAdd: 1, noteDel: 1, strikeSet: 1 };   // tt = 시간표 · note = 수업 지각·욕설 기록 · strikeSet = 대화 제한 풀기
 function helperOpOk_(o) {
   if (!o || !HELPER_OPS_[o.op]) return false;
   if ((o.op === 'rec' || o.op === 'look') && isTeacherName_(String(o.name || ''))) return false;     // OO쌤 카드는 관리자만
@@ -576,6 +577,11 @@ function handlePost_(body, auth) {
           if (/^\d{4}-\d{2}-\d{2}$/.test(d0)) { if (t0) m[d0] = t0; else delete m[d0]; }
           const keys = Object.keys(m).sort(); while (keys.length > 40) delete m[keys.shift()];
           props_().setProperty('meal', JSON.stringify(m)); break;
+        }
+        case 'tt': {                             // 📅 시간표만 (부관리자 기기도 · 설정 전체는 관리자만 바꿀 수 있어서 따로 받아요)
+          const t = o.data;
+          if (t && typeof t === 'object' && !Array.isArray(t) && JSON.stringify(t).length < 20000) { map.config = Object.assign({}, map.config || {}, { timetable: t }); dirty.config = true; cacheDrop_(['v:pub']); }
+          break;
         }
         case 'hw': {                             // 📚 숙제 목록 통째로
           const list = (Array.isArray(o.list) ? o.list : []).slice(0, 40).map(function (h) {

@@ -26,7 +26,7 @@ RA.load = async function(tab){
   if (tab === 'ovw'){   // 실패하면 진짜 이유를 보여 줘요 ('인터넷 연결 확인'으로 뭉개지 않게)
     const t0 = Date.now();
     try { D.ovw = await tCall({ action:'overview' }); } catch(e){ D.ovw = { ok:false, error: (/JSON|Unexpected token/i.test(e.message) ? '서버가 오류 화면을 보냈어요 · ' : '') + e.message + ' · ' + Math.round((Date.now() - t0) / 1000) + '초' }; }
-    if (RA.ovOne) { try { D.ovOne = await tCall({ action:'overview', name: RA.ovOne }); } catch(e){ D.ovOne = { ok:false, error: e.message }; } }
+    if (RA.ovOne) { try { D.ovOne = await tCall({ action:'overview', who: RA.ovOne }); } catch(e){ D.ovOne = { ok:false, error: e.message }; } }
   }
 };
 /* ⏱ 횟수 제한: 0 = 무제한 · 빈칸 = 기본값 · 학생별 막기/한도 · 오늘 하루 이벤트(전부 무제한) */
@@ -327,7 +327,7 @@ document.addEventListener('click', async e => {
   }
   if (t.closest('#raEcoSave')){ ecoSave(); return; }
   const ovs = t.closest('[data-ovs]'); if (ovs){ const k = ovs.dataset.ovs; if (RA.ovSort === k) RA.ovDir *= -1; else { RA.ovSort = k; RA.ovDir = k === 'name' ? 1 : -1; } rer(tab); return; }
-  const ovo = t.closest('[data-ovone]'); if (ovo){ const n = ovo.dataset.ovone; RA.ovOne = n && RA.ovOne !== n ? n : ''; RA.data.ovOne = null; rer(tab); if (RA.ovOne){ RA.data.ovOne = await tCall({ action:'overview', name: RA.ovOne }); rer(tab); } return; }
+  const ovo = t.closest('[data-ovone]'); if (ovo){ const n = ovo.dataset.ovone; RA.ovOne = n && RA.ovOne !== n ? n : ''; RA.data.ovOne = null; rer(tab); if (RA.ovOne){ RA.data.ovOne = await tCall({ action:'overview', who: RA.ovOne }); rer(tab); } return; }
   const xn = t.closest('[data-rxp]'); if (xn){ RA.xpName = xn.dataset.rxp; rer(tab); return; }
   const xa = t.closest('[data-rxadd]'); if (xa){ xpGive(+xa.dataset.rxadd, '👑 선생님 조정'); return; }
   if (t.closest('#raXgo')){ const v = parseInt($('raXv').value, 10); if (!v){ toast('EXP를 적어 주세요'); return; } xpGive(v, ($('raXwhy').value || '').trim() || '👑 선생님 조정'); return; }
