@@ -3549,7 +3549,9 @@ function givenName(name){
   if (n.length >= 4 && ['남궁','황보','제갈','사공','선우','서문','독고','동방'].includes(n.slice(0, 2))) return n.slice(2);
   return n.slice(1);
 }
-function iga(name){ const c = name.charCodeAt(name.length - 1); return name + ((c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28) ? '이가' : '가'); }
+function iga(name){ const c = name.charCodeAt(name.length - 1), bat = c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28;
+  if (/(쌤|샘|선생님|교감|교장)$/.test(name)) return name + (bat ? '이' : '가');   // 👑 선생님은 '시내쌤이' (친구 이름만 '수정이가'처럼)
+  return name + (bat ? '이가' : '가'); }
 
 let st = { v:-1, notices:[], closing:[], pub:null };
 let me = null;           // { name, pin, info, look, acked }
