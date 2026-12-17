@@ -1644,6 +1644,15 @@ body.rc-on{padding-top:84px;} body.rc-on #toast{top:96px;}   /* 알림 말풍선
     </div>
 
     <div class="section">
+      <div class="section-title">📅 지난 날(오늘까지) 전원 출석 채우기 <small style="color:var(--ink-soft);">(시험 기간 등 출석부를 못 켠 날)</small></div>
+      <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;">
+        <input type="date" id="pastAttDs"> <input type="time" id="pastAttTm" value="08:39">
+        <button type="button" class="mini-btn" style="background:var(--mint, #C9F2DC);" id="pastAttBtn">✔ 전원 출석으로 채우기</button>
+      </div>
+      <div class="form-hint">그날 기록이 없는 학생만 그 시각 출석으로 넣어요 (이미 있는 기록은 그대로). EXP만 들어가요 · 출석 코인 · 등수 보너스 · 미션은 없어요.</div>
+    </div>
+
+    <div class="section">
       <div class="section-title">💾 백업 · 초기화</div>
       <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;">
         <button type="button" class="mini-btn" style="background:var(--sky);" id="backupBtn">⬇ 출석부 백업 저장</button>
@@ -3064,7 +3073,7 @@ function recomputeRanks(ds){
   const touch = (n, r) => { day[n] = r; syncOp({ op:'rec', ds, name:n, rec:r }); };
   list.forEach((n, i) => {
     const r = day[n], rank = i + 1, base = (Number(r.exp) || 0) - (r.rankBonus || 0);
-    const bonus = rank <= RANK_BONUS_TOP && r.status === 'present' ? RANK_BONUS : 0;
+    const bonus = rank <= RANK_BONUS_TOP && r.status === 'present' && !r.bulk ? RANK_BONUS : 0;   // 📅 한꺼번에 채운 날(bulk)은 등수 보너스 없음
     if (r.rank === rank && (r.rankBonus || 0) === bonus) return;
     const nr = Object.assign({}, r, { rank, exp: base + bonus }); if (bonus) nr.rankBonus = bonus; else delete nr.rankBonus;
     touch(n, nr);
@@ -3201,6 +3210,27 @@ function attEditSync(){
   if (m === 'excused') hint = '→ 🏥 사유 지각 · EXP 가감 없음 (0) · 순위는 도착 순서대로';
   if (m === 'absent') hint = '→ 🏠 결석 · EXP 가감 없음 (0)';
   $('attEditHint').textContent = hint;
+}
+/* 📅 지난 날 전원 출석 채우기: 기록 없는 학생만 · EXP만 (코인 · 등수 보너스 · 미션 없음) */
+function fillPastAtt(){
+  const ds = $('pastAttDs').value, t = parseHM($('pastAttTm').value || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ds)){ alert('날짜를 골라 주세요'); return; }
+  if (!t){ alert('시간은 08:39처럼 넣어 주세요'); return; }
+  if (ds > getTodayStr()){ alert('앞으로의 날짜는 채울 수 없어요'); return; }
+  const day = db.records[ds] = db.records[ds] || {}, todo = kids().filter(n => !day[n]);
+  if (!todo.length){ alert(`${ds}는 이미 모두 기록이 있어요`); return; }
+  const at = new Date(ds + 'T00:00:00'); at.setHours(t[0], t[1], 0, 0);
+  const tier = getTier(at), hm = `${pad(t[0])}:${pad(t[1])}`;
+  if (!confirm(`${ds} ${hm} · ${TIER_META[tier.key].icon} ${TIER_META[tier.key].short} (+${tier.exp} EXP)\n기록 없는 ${todo.length}명을 출석으로 넣을까요?\n\n${todo.join(', ')}`)) return;
+  const before = levelsNow();
+  todo.forEach(n => {
+    const ch = pickChar(tier.key, day);
+    const rec = { status: tier.late ? 'late' : 'present', tier: tier.key, time: hm, sec: secOfDay(at), exp: tier.exp, charId: ch.id, edited: true, bulk: true };
+    if (ch.sleepy) rec.fur = rand(SLEEPY_FURS);
+    day[n] = rec; syncOp({ op:'rec', ds, name: n, rec });
+  });
+  recomputeRanks(ds); saveDB(); renderGrid(); updateStatsBoard(); queueLevelUps(before, null, true);
+  showToast(`📅 ${ds} ${todo.length}명 출석으로 채웠어요`);
 }
 function attEditSave(clear){
   const name = attEditName, ds = getTodayStr(), day = db.records[ds] = db.records[ds] || {}, old = day[name];
@@ -8546,6 +8576,7 @@ function bindEvents(){
   $('giveBtn').addEventListener('click', giveBonus);
   $('bonusLog').addEventListener('click', e => { const b = e.target.closest('[data-undo]'); if (b) undoBonus(b.dataset.undo); });
   $('backupBtn').addEventListener('click', downloadBackup);
+  $('pastAttBtn').addEventListener('click', fillPastAtt);
   $('importBtn').addEventListener('click', () => $('backupFileInput').click());
   $('backupFileInput').addEventListener('change', importBackupFile);
   $('resetBtn').addEventListener('click', resetForNewYear);
